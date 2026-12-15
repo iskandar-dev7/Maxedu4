@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#ffffff">
+  <title>MAX EDU — O‘quv markazi</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="supabase-config.js" defer></script>
+  <script src="supabase-client.js" defer></script>
+  <script src="script.js" defer></script>
+</head>
+<body class="auth-gate">
+  <div class="auth-overlay" id="auth-overlay" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <section class="auth-card" id="auth-login-card">
+      <span class="auth-mark" aria-hidden="true">M</span>
+      <h1 id="auth-title">MAX EDU hisobingiz</h1>
+      <p class="auth-description">Hisobingizga kiring yoki yangi o‘quvchi hisobini yarating.</p>
+
+      <div class="auth-tabs" role="tablist" aria-label="Hisob amali">
+        <button class="auth-tab is-active" id="auth-login-tab" type="button" role="tab" aria-selected="true" aria-controls="auth-login-panel">Kirish</button>
+        <button class="auth-tab" id="auth-register-tab" type="button" role="tab" aria-selected="false" aria-controls="auth-register-form">Ro‘yxatdan o‘tish</button>
+      </div>
+
+      <div id="auth-login-panel">
+        <div class="auth-social">
+          <p class="auth-status" id="auth-social-status" role="alert" hidden></p>
+          <button class="auth-social-button" id="auth-google-button" type="button">
+            <svg class="auth-google-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.09-1.92 3.27-4.75 3.27-8.1Z"/>
+              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.65l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.15v2.84A11 11 0 0 0 12 23Z"/>
+              <path fill="#FBBC05" d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.15a11 11 0 0 0 0 9.9l3.69-2.84Z"/>
+              <path fill="#EA4335" d="M12 4.36c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0A11 11 0 0 0 2.15 7.05l3.69 2.84C6.71 7.29 9.14 4.36 12 4.36Z"/>
+            </svg>
+            <span>Google orqali davom etish</span>
+          </button>
+        </div>
+
+        <p class="auth-provider-note">Google orqali faqat avval tasdiqlangan hisob bilan kiring.</p>
+        <div class="auth-divider" aria-hidden="true"><span>yoki</span></div>
+
+        <form class="auth-form" id="auth-login-form">
+          <label>
+            Email yoki Login ID
+            <input id="auth-login-id" type="text" autocomplete="username" minlength="3" maxlength="254" placeholder="Email yoki Login ID" required>
+          </label>
+          <label>
+            Parol
+            <input id="auth-login-password" type="password" autocomplete="current-password" minlength="6" required>
+          </label>
+          <p class="auth-status" id="auth-login-status" role="alert" hidden></p>
+          <button class="auth-submit" type="submit">Kirish</button>
+        </form>
+
+        <a class="auth-admin-panel-link" href="admin.html">Admin hisobi</a>
+      </div>
+
+      <form class="auth-form" id="auth-register-form" hidden>
+        <label>
+          F.I.Sh.
+          <input id="auth-register-name" type="text" minlength="2" maxlength="80" autocomplete="name" required>
+        </label>
+        <label>
+          Email
+          <input id="auth-register-email" type="email" maxlength="254" autocomplete="email" required>
+        </label>
+        <label>
+          Parol
+          <input id="auth-register-password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+        </label>
+        <label>
+          Parolni takrorlang
+          <input id="auth-register-password-confirm" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+        </label>
+        <p class="auth-status" id="auth-register-status" role="status" aria-live="polite" hidden></p>
+        <button class="auth-submit" id="auth-register-submit" type="submit">Hisob yaratish</button>
+      </form>
+    </section>
+
+    <section class="auth-card auth-account-card" id="auth-account-card" hidden>
+      <div class="profile-account-header">
+        <label class="profile-avatar-large" for="profile-avatar-input" title="Profil rasmini o‘zgartirish">
+          <img id="profile-avatar-preview" alt="Profil rasmi" hidden>
+          <span id="profile-avatar-fallback" aria-hidden="true">M</span>
+          <b>Rasm</b>
+        </label>
+        <input id="profile-avatar-input" type="file" accept="image/*" hidden>
+        <div>
+          <span class="profile-account-label">O‘quvchi profili</span>
+          <h1 id="profile-account-name">Hisobingiz</h1>
+          <p class="auth-description" id="auth-account-email"></p>
+        </div>
+      </div>
+
+      <div class="profile-account-stats">
+        <div><strong id="profile-task-count">0</strong><span>Vazifa</span></div>
+        <div><strong id="profile-completed-count">0</strong><span>Bajarilgan</span></div>
+        <div><strong id="profile-coin-count">0</strong><span>Coin</span></div>
+      </div>
+
+      <button class="auth-secondary profile-edit-toggle" id="profile-edit-toggle" type="button" aria-expanded="false" aria-controls="profile-edit-form">Hisobni tahrirlash</button>
+      <form class="profile-edit-form" id="profile-edit-form" hidden>
+        <label>Ism
+          <input id="profile-name-input" type="text" minlength="2" maxlength="80" autocomplete="name" required>
+        </label>
+        <label>Email
+          <input id="profile-email-input" type="email" maxlength="254" autocomplete="email" required>
+        </label>
+        <p class="auth-status" id="profile-edit-status" role="status" aria-live="polite" hidden></p>
+        <button class="auth-submit" id="profile-edit-submit" type="submit">O‘zgarishni saqlash</button>
+      </form>
+      <button class="auth-submit auth-logout" id="auth-logout" type="button">Hisobdan chiqish</button>
+      <button class="auth-secondary" id="auth-close-account" type="button">Saytga qaytish</button>
+    </section>
+  </div>
+
+  <header class="site-header" id="sayt-header" inert>
+    <div class="header-container">
+      <a class="brand" href="#bosh-sahifa" aria-label="MAX EDU bosh sahifa">
+        <span class="brand-mark" aria-hidden="true">M</span>
+        <span class="brand-copy">
+          <span class="brand-name">MAX <span>EDU</span></span>
+          <span class="brand-caption">O‘quv markazi</span>
+        </span>
+      </a>
+
+      <div class="header-search" id="header-search">
+        <label class="sr-only" for="course-search">Fanlarni qidirish</label>
+        <input
+          class="search-input"
+          id="course-search"
+          type="search"
+          placeholder="Fan qidirish..."
+          autocomplete="off"
+          aria-controls="search-results"
+          aria-expanded="false"
+        >
+        <button class="search-toggle" type="button" aria-label="Fanlarni qidirish" aria-controls="course-search" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/>
+            <path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <div class="search-panel" id="search-results" hidden>
+          <p class="search-panel-title">Fanlar</p>
+          <ul class="search-results"></ul>
+          <p class="search-empty" hidden>Bu nomdagi fan topilmadi.</p>
+        </div>
+      </div>
+
+      <button class="header-admin-link" id="header-account-button" type="button" aria-label="Hisobga kirish yoki hisobni boshqarish">
+        <span id="header-account-label">Kirish</span>
+        <span class="header-coin-pill" id="header-coin-pill" hidden aria-label="Coin balansi">
+          <span aria-hidden="true">●</span>
+          <span id="header-coin-balance">0</span>
+        </span>
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+
+      <button class="menu-toggle" type="button" aria-label="Menyuni ochish" aria-expanded="false" aria-controls="primary-navigation">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+
+      <nav class="navigation" id="primary-navigation" aria-label="Asosiy menyu">
+        <a class="nav-link active" href="#bosh-sahifa">Bosh sahifa</a>
+        <a class="nav-link" href="#kurslar">Kurslar</a>
+        <a class="nav-link" href="#aloqa">Aloqa</a>
+      </nav>
+
+      <a class="header-cta" href="tel:+998977461176">
+        <span class="cta-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M7.2 3.8 9.5 7.5 7.9 9.1c1 2.1 2.7 3.8 4.8 4.8l1.6-1.6 3.7 2.3-.6 3.2c-.1.6-.7 1-1.3 1C9.2 18.1 4 12.9 3.3 6c-.1-.6.4-1.2 1-1.3l2.9-.9Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="cta-copy">
+          <span class="cta-label">Bepul konsultatsiya</span>
+          <span class="cta-number">+998 97 746 11 76</span>
+        </span>
+      </a>
+    </div>
+  </header>
+
+  <main inert>
+    <p class="click-payment-return" id="click-payment-return" role="status" aria-live="polite" hidden></p>
+
+    <section class="learning-hero" id="bosh-sahifa" aria-labelledby="hero-title">
+      <div class="learning-hero-container">
+        <div class="learning-hero-copy">
+          <span class="learning-hero-badge"><span aria-hidden="true">✦</span> <span data-site-content="hero_badge">Har kuni oz-ozdan, katta natijaga</span></span>
+          <h1 id="hero-title" data-site-content="hero_title">Bilim olishni qiziqarli odatga aylantiring</h1>
+          <p data-site-content="hero_description">Qisqa darslar, interaktiv testlar va uy vazifalari bilan o‘zingizga mos tezlikda o‘rganing. Har bir yutuq uchun coin to‘plang.</p>
+          <div class="learning-hero-actions">
+            <a class="learning-hero-primary" href="#kurslar"><span data-site-content="hero_cta">O‘rganishni boshlash</span><span aria-hidden="true">→</span></a>
+            <a class="learning-hero-secondary" href="#qanday-ishlaydi">Qanday ishlaydi?</a>
+          </div>
+          <div class="learning-hero-proof">
+            <span><strong>01</strong> Fan tanlang</span>
+            <span><strong>02</strong> Mashq bajaring</span>
+            <span><strong>03</strong> Coin yig‘ing</span>
+          </div>
+        </div>
+        <div class="learning-hero-art" aria-label="O‘quv yo‘li tasviri">
+          <div class="hero-sunburst" aria-hidden="true"></div>
+          <div class="hero-learning-card">
+            <div class="hero-card-topline">
+              <span class="hero-live-dot"></span>
+              <span>BUGUNGI O‘QUV YO‘LINGIZ</span>
+              <span class="hero-card-streak">⏱ 10 daqiqa</span>
+            </div>
+            <div class="hero-path">
+              <span class="hero-path-line" aria-hidden="true"></span>
+              <div class="hero-path-step is-complete"><span>✓</span><small>O‘rgan</small></div>
+              <div class="hero-path-step is-current"><span>✦</span><small>Mashq qil</small></div>
+              <div class="hero-path-step"><span>★</span><small>Yutuq ol</small></div>
+            </div>
+            <div class="hero-card-footer">
+              <span class="hero-mascot" aria-hidden="true">M</span>
+              <span><strong>Kichik qadamlar</strong><small>Bugun 10 daqiqa yetarli</small></span>
+              <span class="hero-coin" aria-label="Coin">●</span>
+            </div>
+          </div>
+          <span class="hero-floating-star hero-floating-star-one" aria-hidden="true">✦</span>
+          <span class="hero-floating-star hero-floating-star-two" aria-hidden="true">✧</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="learning-benefits" id="qanday-ishlaydi" aria-label="O‘rganish qanday ishlaydi">
+      <div class="learning-benefits-container">
+        <article><span aria-hidden="true">🧭</span><div><h2 data-site-content="benefit_one_title">O‘zingizga mos fan</h2><p data-site-content="benefit_one_text">Qiziqqan yo‘nalishingizni tanlang.</p></div></article>
+        <article><span aria-hidden="true">⚡</span><div><h2 data-site-content="benefit_two_title">Qisqa mashqlar</h2><p data-site-content="benefit_two_text">Bilimni test va uy vazifasi bilan mustahkamlang.</p></div></article>
+        <article><span aria-hidden="true">🪙</span><div><h2 data-site-content="benefit_three_title">Yutuqlar uchun coin</h2><p data-site-content="benefit_three_text">Natijangiz va mehnatingiz uchun coin oling.</p></div></article>
+      </div>
+    </section>
+
+    <section class="courses-section" id="kurslar" aria-labelledby="courses-title">
+      <div class="courses-container">
+        <div class="section-heading">
+          <span class="section-eyebrow" data-site-content="courses_badge">MAX EDU o‘quv yo‘li</span>
+          <h1 id="courses-title" data-site-content="courses_title">O‘zingizga mos fanni tanlang</h1>
+          <p data-site-content="courses_description">Har bir fan ichida sizni darslar, testlar va uy vazifalari kutmoqda.</p>
+        </div>
+        <p class="course-data-status" id="course-data-status" role="status" aria-live="polite"></p>
+
+        <div class="category-filters" role="group" aria-label="Fanlarni kategoriya bo‘yicha saralash">
+          <button class="category-filter is-selected" type="button" data-filter="all" aria-pressed="true">Barchasi</button>
+          <button class="category-filter" type="button" data-filter="exact" aria-pressed="false">Aniq fanlar</button>
+          <button class="category-filter" type="button" data-filter="languages" aria-pressed="false">Tillar</button>
+          <button class="category-filter" type="button" data-filter="natural" aria-pressed="false">Tabiiy fanlar</button>
+          <button class="category-filter" type="button" data-filter="preschool" aria-pressed="false">Maktabgacha ta’lim</button>
+        </div>
+
+        <div class="course-grid" aria-live="polite">
+          <article class="course-card" data-course-id="matematika" data-category="exact" tabindex="0" role="button" aria-controls="course-detail" aria-label="Matematika fanini ochish">
+            <div class="course-card-top">
+              <span class="course-icon math-icon" aria-hidden="true">π</span>
+              <span class="course-category">Aniq fanlar</span>
+            </div>
+            <h2>Matematika</h2>
+            <p>Mantiqiy fikrlash va masalalarni yechish ko‘nikmalarini rivojlantiring.</p>
+          </article>
+
+          <article class="course-card" data-course-id="ingliz-tili" data-category="languages" tabindex="0" role="button" aria-controls="course-detail" aria-label="Ingliz tili fanini ochish">
+            <div class="course-card-top">
+              <span class="course-icon english-icon" aria-hidden="true">EN</span>
+              <span class="course-category">Tillar</span>
+            </div>
+            <h2>Ingliz tili</h2>
+            <p>Ingliz tilida erkin muloqot qilish uchun mustahkam poydevor yarating.</p>
+          </article>
+
+          <article class="course-card" data-course-id="biologiya" data-category="natural" tabindex="0" role="button" aria-controls="course-detail" aria-label="Biologiya fanini ochish">
+            <div class="course-card-top">
+              <span class="course-icon biology-icon" aria-hidden="true">✳</span>
+              <span class="course-category">Tabiiy fanlar</span>
+            </div>
+            <h2>Biologiya</h2>
+            <p>Tabiat, tirik organizmlar va inson tanasi haqidagi bilimlaringizni oshiring.</p>
+          </article>
+
+          <article class="course-card" data-course-id="rus-tili" data-category="languages" tabindex="0" role="button" aria-controls="course-detail" aria-label="Rus tili fanini ochish">
+            <div class="course-card-top">
+              <span class="course-icon russian-icon" aria-hidden="true">RU</span>
+              <span class="course-category">Tillar</span>
+            </div>
+            <h2>Rus tili</h2>
+            <p>Rus tilida o‘qish, yozish va kundalik suhbat ko‘nikmalarini o‘rganing.</p>
+          </article>
+
+          <article class="course-card" data-course-id="pochemuchka-ru" data-category="preschool" tabindex="0" role="button" aria-controls="course-detail" aria-label="Почемучка fanini ochish">
+            <div class="course-card-top">
+              <span class="course-icon preschool-icon" aria-hidden="true">?</span>
+              <span class="course-category">Maktabgacha ta’lim · RU</span>
+            </div>
+            <h2 lang="ru">Почемучка</h2>
+            <p lang="ru">Занятия для любознательных детей на русском языке.</p>
+          </article>
+
+          <article class="course-card" data-course-id="pochemuchka-uz" data-category="preschool" tabindex="0" role="button" aria-controls="course-detail" aria-label="Почемучка o‘zbek tili fanini ochish">
+            <div class="course-card-top">
+              <span class="course-icon preschool-icon" aria-hidden="true">?</span>
+              <span class="course-category">Maktabgacha ta’lim · UZ</span>
+            </div>
+            <h2>Почемучка (o‘zbek tilida)</h2>
+            <p>Qiziquvchan bolalar uchun o‘zbek tilidagi maktabgacha mashg‘ulotlar.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="reviews-section" id="fikrlar" aria-labelledby="reviews-title">
+      <div class="reviews-container">
+        <div class="reviews-heading">
+          <span class="section-eyebrow">MAX EDU fikrlari</span>
+          <h2 id="reviews-title">Tajribangiz bilan bo‘lishing</h2>
+          <p>Samimiy fikringiz bizga xizmatimizni yaxshilashga yordam beradi. Yuborilgan fikrlar tekshiruvdan so‘ng saytda ko‘rinadi.</p>
+        </div>
+
+        <div class="reviews-layout">
+          <form class="review-form-card" id="review-form">
+            <h3>Fikr qoldirish</h3>
+            <label>
+              Ismingiz
+              <input id="review-name" name="name" type="text" maxlength="80" autocomplete="name" required>
+            </label>
+            <label>
+              Bahoyingiz
+              <select id="review-rating" name="rating" required>
+                <option value="5">5 — A’lo</option>
+                <option value="4">4 — Yaxshi</option>
+                <option value="3">3 — O‘rtacha</option>
+                <option value="2">2 — Yaxshilash kerak</option>
+                <option value="1">1 — Qoniqarsiz</option>
+              </select>
+            </label>
+            <label>
+              Fikringiz
+              <textarea id="review-message" name="message" rows="5" minlength="10" maxlength="600" placeholder="O‘quv markazimiz haqidagi fikringizni yozing..." required></textarea>
+            </label>
+            <p class="review-form-note">Telefon yoki boshqa maxfiy ma’lumotlarni yozmang.</p>
+            <p class="review-status" id="review-status" role="status" aria-live="polite"></p>
+            <button class="review-submit" type="submit">Fikrni yuborish</button>
+          </form>
+
+          <div class="reviews-list-wrap">
+            <h3>O‘quvchilar fikrlari</h3>
+            <p class="reviews-status" id="reviews-status" role="status" aria-live="polite"></p>
+            <div class="reviews-list" id="reviews-list"></div>
+            <p class="reviews-empty" id="reviews-empty" hidden>Hozircha tasdiqlangan fikrlar yo‘q. Birinchi bo‘lib fikr qoldiring.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="course-detail-section" id="course-detail" aria-labelledby="detail-title" hidden>
+      <div class="course-detail-container">
+        <button class="detail-back" id="detail-back" type="button">← Barcha fanlar</button>
+        <div class="detail-heading">
+          <span class="section-eyebrow" id="detail-category"></span>
+          <h1 id="detail-title" tabindex="-1"></h1>
+          <p id="detail-description"></p>
+          <a class="course-lesson-link" id="course-lesson-link" target="_blank" rel="noopener noreferrer" hidden></a>
+          <p class="course-lesson-status" id="course-lesson-status" role="status" aria-live="polite"></p>
+        </div>
+
+        <div class="course-learning-category-bar" role="tablist" aria-label="Fan bo‘limlari">
+          <button class="course-category-tab is-active" type="button" role="tab" data-course-category="all" aria-selected="true">Hammasi</button>
+          <button class="course-category-tab" type="button" role="tab" data-course-category="learn" aria-selected="false">O‘rganish</button>
+          <button class="course-category-tab" type="button" role="tab" data-course-category="quiz" aria-selected="false">Testlar</button>
+          <button class="course-category-tab" type="button" role="tab" data-course-category="homework" aria-selected="false">Uy vazifalari</button>
+          <button class="course-category-tab" type="button" role="tab" data-course-category="results" aria-selected="false">Natijalar</button>
+        </div>
+
+        <section class="course-user-progress" aria-label="Foydalanuvchi natijalari">
+          <article class="course-progress-card">
+            <span class="course-progress-icon">⚡</span>
+            <div><strong id="course-xp-value">0 XP</strong><small>To‘plangan quvvat</small></div>
+          </article>
+          <article class="course-progress-card">
+            <span class="course-progress-icon coin">●</span>
+            <div><strong id="course-coin-value">0</strong><small>To‘plangan ball</small></div>
+          </article>
+          <article class="course-progress-card">
+            <span class="course-progress-icon streak">🔥</span>
+            <div><strong id="course-streak-value">0 kun</strong><small>Kunlik streak</small></div>
+          </article>
+          <article class="course-progress-card">
+            <span class="course-progress-icon done">✓</span>
+            <div><strong id="course-completed-value">0 / 0</strong><small>Bajarilgan vazifa</small></div>
+          </article>
+          <article class="course-progress-card" aria-live="polite">
+            <span class="course-progress-icon monthly">%</span>
+            <div><strong id="course-monthly-homework-value">—</strong><small id="course-monthly-homework-label">Joriy oy uy vazifalari</small></div>
+          </article>
+        </section>
+
+        <section class="learning-tasks-panel" aria-labelledby="learning-tasks-title">
+          <div class="learning-tasks-heading">
+            <div>
+              <span class="section-eyebrow">O‘RGANISH YO‘LI</span>
+              <h2 id="learning-tasks-title">Darslar va uy vazifalari</h2>
+              <p>Testlarni yeching, uy vazifalarini topshiring va yutuqlaringiz uchun coin yig‘ing.</p>
+            </div>
+            <div class="learning-coin-balance" id="learning-coin-balance" hidden>
+              <span aria-hidden="true">●</span>
+              <span><strong id="learning-coin-total">0</strong><small>coin</small></span>
+            </div>
+          </div>
+          <p class="learning-tasks-status" id="learning-tasks-status" role="status" aria-live="polite"></p>
+          <div class="learning-course-layout">
+            <div class="learning-course-path">
+              <div class="learning-unit-banner">
+                <button class="learning-unit-back" type="button" aria-label="Oldingi fan">←</button>
+                <div>
+                  <span>BO‘LIM 1</span>
+                  <strong id="learning-unit-title">Asosiy bosqichlar</strong>
+                </div>
+                <button class="learning-unit-guide" type="button" id="learning-guide-button">Qo‘llanma</button>
+              </div>
+              <div class="learning-path" id="learning-path" aria-label="O‘quv bosqichlari"></div>
+            </div>
+            <aside class="learning-quest-panel" aria-label="Kunlik topshiriqlar">
+              <h3>Kunlik topshiriqlar</h3>
+              <div class="learning-quest">
+                <span class="learning-quest-icon">⚡</span>
+                <div>
+                  <strong>1 mashqni tugallang</strong>
+                  <div class="learning-quest-progress"><span id="learning-quest-bar"></span></div>
+                  <small id="learning-quest-text">0 / 1</small>
+                </div>
+              </div>
+              <div class="learning-quest">
+                <span class="learning-quest-icon">★</span>
+                <div>
+                  <strong>5 coin yig‘ing</strong>
+                  <div class="learning-quest-progress"><span id="learning-xp-bar"></span></div>
+                  <small id="learning-xp-text">0 / 5 coin</small>
+                </div>
+              </div>
+            </aside>
+          </div>
+          <div class="learning-task-list" id="learning-task-list"></div>
+        </section>
+
+        <section class="course-purchase-panel" aria-labelledby="course-price-heading">
+          <div class="course-price-copy">
+            <span class="section-eyebrow">Kurs narxi</span>
+              <h2 id="course-price-heading"><span id="course-price">350.000</span> so‘m</h2>
+            <p>To‘lov CLICK’ning xavfsiz sahifasida amalga oshiriladi.</p>
+          </div>
+          <form class="course-payment-form" id="course-payment-form">
+            <label>
+              O‘quvchining ismi
+              <input id="payment-student-name" name="student_name" type="text" maxlength="80" autocomplete="name" required>
+            </label>
+            <label>
+              Telefon raqami
+              <input id="payment-student-phone" name="phone" type="tel" minlength="9" maxlength="20" autocomplete="tel" placeholder="+998 90 123 45 67" required>
+            </label>
+            <p class="course-payment-status" id="course-payment-status" role="status" aria-live="polite"></p>
+            <button class="course-payment-button" id="course-payment-button" type="submit">CLICK orqali to‘lash</button>
+          </form>
+        </section>
+
+        <section class="teachers-section" aria-labelledby="teachers-title">
+          <div class="teachers-heading">
+            <div>
+              <span class="section-eyebrow">Jamoamiz</span>
+              <h2 id="teachers-title">Ustozlar</h2>
+              <p>Ushbu fan bo‘yicha dars beradigan ustozlar bilan tanishing.</p>
+            </div>
+          </div>
+
+          <p class="teacher-status" id="teacher-status" role="status" aria-live="polite"></p>
+          <div class="teacher-list" id="teacher-list"></div>
+          <p class="no-teachers" id="no-teachers">Bu fan uchun ustoz hali qo‘shilmagan.</p>
+        </section>
+          </div>
+    </section>
+  </main>
+
+  <footer class="footer" id="aloqa" inert>
+        <div class="footer-container">
+          <div class="footer-top">
+            <div class="footer-col footer-brand">
+              <a href="#bosh-sahifa" class="footer-logo" aria-label="MAX EDU bosh sahifa">
+                <span class="footer-brand-mark" aria-hidden="true">M</span>
+                <span class="footer-brand-copy">
+                  <span class="footer-brand-name">MAX <span>EDU</span></span>
+                  <span class="footer-brand-caption">O‘quv markazi</span>
+                </span>
+              </a>
+              <p class="footer-description">Bilim va yangi imkoniyatlar sari ilk qadamni biz bilan boshlang.</p>
+            </div>
+
+            <nav class="footer-col footer-nav" aria-label="Footer navigatsiyasi">
+              <h2 class="footer-heading">Foydali havolalar</h2>
+              <ul>
+                <li><a href="#bosh-sahifa">Bosh sahifa</a></li>
+                <li><a href="#kurslar">Barcha kurslar</a></li>
+                <li><a href="#fikrlar">Fikr qoldirish</a></li>
+              </ul>
+            </nav>
+
+            <div class="footer-col footer-contact">
+              <h2 class="footer-heading">Biz bilan bog‘laning</h2>
+              <p>Savollaringiz bo‘lsa, telefon orqali murojaat qiling.</p>
+              <a href="tel:+998977461176" class="call-center">
+                <span class="footer-phone-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <path d="M7.2 3.8 9.5 7.5 7.9 9.1c1 2.1 2.7 3.8 4.8 4.8l1.6-1.6 3.7 2.3-.6 3.2c-.1.6-.7 1-1.3 1C9.2 18.1 4 12.9 3.3 6c-.1-.6.4-1.2 1-1.3l2.9-.9Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+                <span class="call-center-copy">
+                  <span class="call-center-label">Telefon raqam</span>
+                  <span class="call-center-number">+998 97 746 11 76</span>
+                </span>
+              </a>
+              <nav class="footer-social-links" aria-label="Ijtimoiy sahifalar">
+                <a class="footer-social-link" href="https://www.instagram.com/max___edu/" target="_blank" rel="noopener noreferrer">
+                  <span class="footer-social-mark" aria-hidden="true">IG</span>
+                  Instagram
+                </a>
+                <a class="footer-social-link" href="https://t.me/janibekkusherbayev" target="_blank" rel="noopener noreferrer">
+                  <span class="footer-social-mark" aria-hidden="true">TG</span>
+                  Telegram
+                </a>
+              </nav>
+            </div>
+          </div>
+
+          <div class="footer-bottom">
+            <span class="copyright">© 2026 MAX EDU. Barcha huquqlar himoyalangan.</span>
+            <div class="footer-bottom-actions">
+              <a href="#bosh-sahifa" class="footer-bottom-link">Bilimdan kelajakka</a>
+            </div>
+          </div>
+        </div>
+  </footer>
+
+  <aside class="max-ai" id="max-ai" aria-label="MAX AI yordamchisi">
+    <button class="max-ai-toggle" id="max-ai-toggle" type="button" aria-expanded="false" aria-controls="max-ai-panel">
+      <span class="max-ai-mark" aria-hidden="true">AI</span>
+      <span>MAX AI</span>
+      <span class="max-ai-status-dot" aria-label="Faol"></span>
+    </button>
+    <section class="max-ai-panel" id="max-ai-panel" hidden>
+      <header class="max-ai-header">
+        <div>
+          <strong>MAX AI</strong>
+          <span><i></i> Sayt nazorati faol</span>
+        </div>
+        <button id="max-ai-close" type="button" aria-label="Yordamchini yopish">×</button>
+      </header>
+      <div class="max-ai-messages" id="max-ai-messages" aria-live="polite">
+        <p class="max-ai-message is-ai">Assalomu alaykum! Men MAX AIman. Fanlar, uy vazifalari va to‘lov bo‘yicha yordam beraman.</p>
+      </div>
+      <div class="max-ai-prompts" aria-label="Tezkor savollar">
+        <button type="button" data-ai-prompt="Uy vazifalarini ko‘rsat">Uy vazifalari</button>
+        <button type="button" data-ai-prompt="To‘lov narxi qancha">Narx</button>
+        <button type="button" data-ai-prompt="Sayt holatini tekshir">Holat</button>
+      </div>
+      <form class="max-ai-form" id="max-ai-form">
+        <label class="sr-only" for="max-ai-input">MAX AIga savol bering</label>
+        <input id="max-ai-input" type="text" maxlength="240" placeholder="Savolingizni yozing..." autocomplete="off" required>
+        <button type="submit" aria-label="Yuborish">➤</button>
+      </form>
+    </section>
+  </aside>
+</body>
+</html>
