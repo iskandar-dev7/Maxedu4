@@ -758,6 +758,7 @@ a {
 }
 
 .course-homework-form input,
+.course-homework-form select,
 .course-homework-form textarea {
   width: 100%;
   min-width: 0;

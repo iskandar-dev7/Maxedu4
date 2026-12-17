@@ -3207,6 +3207,18 @@ a {
   margin-top: 15px;
 }
 
+.learning-module-heading {
+  margin: 14px 0 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e8eee4;
+  color: #304337;
+  font-size: 15px;
+}
+
+.learning-module-heading[hidden] {
+  display: none;
+}
+
 .learning-task-card {
   padding: 17px;
   border: 1px solid #e8eee4;
@@ -3367,6 +3379,10 @@ a {
 
 .learning-task-result.is-error {
   color: #b42318 !important;
+}
+
+.learning-task-result.is-notice {
+  color: #80621f !important;
 }
 
 .learning-review-feedback {

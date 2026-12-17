@@ -830,6 +830,13 @@ function makeSignInPrompt() {
 function setTaskResult(element, message, isError = false) {
   element.textContent = message;
   element.classList.toggle("is-error", isError);
+  element.classList.remove("is-notice");
+}
+
+function setTaskNotice(element, message) {
+  element.textContent = message;
+  element.classList.remove("is-error");
+  element.classList.add("is-notice");
 }
 
 function renderHomeworkForm(task, card, previousSubmission) {
@@ -986,7 +993,7 @@ function renderQuizForm(task, questions, card, hasEarnedCoins) {
       });
     } catch (error) {
       console.error("Test javoblarini tekshirib bo‘lmadi:", error);
-      setTaskResult(result, "Testni yuborishda tarmoq xatosi yuz berdi.", true);
+      setTaskNotice(result, "Javoblar tekshirilmadi. Internetni tekshirib, sahifani qayta yuklang.");
       result.hidden = false;
       submit.disabled = false;
       return;
@@ -995,8 +1002,9 @@ function renderQuizForm(task, questions, card, hasEarnedCoins) {
 
     if (response.error) {
       console.error("Test javoblarini tekshirib bo‘lmadi:", response.error);
-      setTaskResult(result, `Testni yuborib bo‘lmadi: ${response.error.message}`, true);
+      setTaskNotice(result, "Test hozir topshirishga tayyor emas. Sahifani qayta yuklang.");
       result.hidden = false;
+      submit.disabled = true;
       return;
     }
 
@@ -1032,19 +1040,19 @@ async function startQuiz(task, card, hasEarnedCoins) {
       .order("sort_order");
   } catch (error) {
     console.error("Test savollarini yuklab bo‘lmadi:", error);
-    showLearningStatus("Test savollarini yuklashda xatolik yuz berdi.", true);
+    showLearningStatus("Testni ochish uchun sahifani qayta yuklang.");
     button.disabled = false;
     return;
   }
 
   if (result.error) {
     console.error("Test savollarini yuklab bo‘lmadi:", result.error);
-    showLearningStatus(`Test savollarini yuklab bo‘lmadi: ${result.error.message}`, true);
+    showLearningStatus("Testni ochish uchun sahifani qayta yuklang.");
     button.disabled = false;
     return;
   }
   if (result.data.length === 0) {
-    showLearningStatus("Bu testda savollar yo‘q. Administratorga xabar bering.", true);
+    showLearningStatus("Bu test hozircha tayyor emas. Ustozga xabar bering.");
     button.disabled = false;
     return;
   }
@@ -1064,6 +1072,7 @@ function renderLearningTask(task, submission, quizRewardEarned) {
   const action = document.createElement("button");
 
   card.className = "learning-task-card";
+  card.dataset.moduleName = task.module_name || "Umumiy";
   header.className = "learning-task-card-header";
   copy.className = "learning-task-copy";
   tag.className = "learning-task-tag";
@@ -1187,6 +1196,12 @@ function setCourseTaskCategory(category) {
     if (category === "homework") visible = tag.includes("vazifa");
     if (category === "results") visible = card.classList.contains("is-completed");
     card.hidden = !visible;
+  });
+
+  document.querySelectorAll("#learning-task-list .learning-module-heading").forEach((heading) => {
+    heading.hidden = !cards.some(
+      (card) => card.dataset.moduleName === heading.dataset.moduleName && !card.hidden
+    );
   });
 
   if (category === "results") {
@@ -1434,7 +1449,7 @@ async function loadCourseLearningTasks(courseUuid) {
   try {
     taskResult = await window.maxEduSupabase
       .from("learning_tasks")
-      .select("id, task_type, title, description, coin_reward, created_at")
+      .select("id, group_id, task_type, title, description, module_name, coin_reward, created_at")
       .eq("course_id", courseUuid)
       .eq("is_published", true)
       .order("sort_order");
@@ -1454,15 +1469,47 @@ async function loadCourseLearningTasks(courseUuid) {
     );
     return;
   }
-  const tasks = taskResult.data;
+  const taskRows = taskResult.data || [];
+  const assignedGroupIds = [...new Set(
+    taskRows.map((task) => task.group_id).filter(Boolean)
+  )];
+  const groupAccess = new Map();
+  if (assignedGroupIds.length > 0) {
+    let accessResults;
+    try {
+      accessResults = await Promise.all(assignedGroupIds.map(async (groupId) => ({
+        groupId,
+        result: await window.maxEduSupabase.rpc("can_access_learning_group", {
+          p_group_id: groupId
+        })
+      })));
+    } catch (error) {
+      console.error("Guruh vazifalariga ruxsatni tekshirib bo‘lmadi:", error);
+      showLearningStatus("Vazifalar ro‘yxatini yangilash uchun sahifani qayta oching.");
+      return;
+    }
+
+    const failedAccess = accessResults.find(({ result }) => result.error);
+    if (failedAccess) {
+      console.error("Guruh vazifalariga ruxsatni tekshirib bo‘lmadi:", failedAccess.result.error);
+      showLearningStatus("Vazifalar ro‘yxatini yangilash uchun sahifani qayta oching.");
+      return;
+    }
+    accessResults.forEach(({ groupId, result }) => {
+      groupAccess.set(groupId, result.data === true);
+    });
+  }
+
+  const tasks = taskRows.filter((task) =>
+    !task.group_id || groupAccess.get(task.group_id) === true
+  );
   if (!tasks || tasks.length === 0) {
-    const fallbackTasks = getDefaultCourseTasks(detailTitle.textContent);
-    learningTaskList.replaceChildren(...fallbackTasks.map(renderDefaultTask));
-    renderCourseLearningPath(fallbackTasks);
+    learningTaskList.replaceChildren();
+    renderCourseLearningPath([]);
     updateMonthlyHomeworkProgress([], new Map());
     scheduleMonthlyHomeworkRefresh(courseUuid);
     updateCourseProgressStats();
-    showLearningStatus("Bu fan uchun admin hali uy vazifasi bermagan.");
+    showLearningStatus("Sizga hali vazifa biriktirilmagan.");
     return;
   }
 
@@ -1509,10 +1556,25 @@ async function loadCourseLearningTasks(courseUuid) {
     earnedRewards.filter((reward) => reward.reason === "quiz_pass").map((reward) => reward.task_id)
   );
   renderCourseLearningPath(tasks, submissionByTask, rewardedQuizIds);
+  const tasksByModule = new Map();
   tasks.forEach((task) => {
-    learningTaskList.append(
-      renderLearningTask(task, submissionByTask.get(task.id), rewardedQuizIds.has(task.id))
-    );
+    const moduleName = task.module_name || "Umumiy";
+    if (!tasksByModule.has(moduleName)) {
+      tasksByModule.set(moduleName, []);
+    }
+    tasksByModule.get(moduleName).push(task);
+  });
+  tasksByModule.forEach((moduleTasks, moduleName) => {
+    const heading = document.createElement("h3");
+    heading.className = "learning-module-heading";
+    heading.dataset.moduleName = moduleName;
+    heading.textContent = moduleName;
+    learningTaskList.append(heading);
+    moduleTasks.forEach((task) => {
+      learningTaskList.append(
+        renderLearningTask(task, submissionByTask.get(task.id), rewardedQuizIds.has(task.id))
+      );
+    });
   });
   updateCourseProgressStats();
   showLearningStatus(tasks.length ? "" : "Bu fan uchun hozircha dars yoki uy vazifasi qo‘shilmagan.");

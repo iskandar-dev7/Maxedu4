@@ -428,7 +428,7 @@
         <div class="view-heading">
           <div>
             <h2 id="learning-title">Darslar, testlar va coinlar</h2>
-            <p>Har bir fan uchun matnli uy vazifa, javob kalitli uy vazifa yoki interaktiv test qo‘shishingiz mumkin. Matnli javoblar ustoz tomonidan tekshiriladi. Oylik foiz shu oyda bajarilgan uy vazifalari asosida hisoblanadi.</p>
+            <p>Har bir fan uchun modulga ajratilgan matnli uy vazifa yoki variantli test yarating va uni barcha o‘quvchilarga yoki alohida guruhga biriktiring. O‘quvchilar testni saytda bajaradi, matnli javoblarni ustoz tekshiradi.</p>
           </div>
         </div>
 
@@ -465,7 +465,7 @@
             <span class="panel-icon add-icon" aria-hidden="true">+</span>
             <div>
               <h3>Fan uchun yangi vazifa</h3>
-              <p>Uy vazifasi tanlangan. O‘quvchi javobini saytda yuboradi, admin tekshiradi.</p>
+              <p>Test savollariga to‘rtta variant va to‘g‘ri javob belgilang. Modul hamda guruhni tanlang.</p>
             </div>
           </div>
           <div class="learning-task-form-grid">
@@ -476,11 +476,21 @@
               </select>
             </label>
             <label>
+              Modul
+              <input id="learning-task-module" type="text" maxlength="80" value="Umumiy" placeholder="Masalan, 1-modul" required>
+            </label>
+            <label>
+              Guruhga biriktirish
+              <select id="learning-task-group">
+                <option value="">Barcha guruhlar</option>
+              </select>
+            </label>
+            <label>
               Vazifa turi
               <select id="learning-task-type" required>
                 <option value="text" selected>Matnli uy vazifasi</option>
                 <option value="homework">Uy vazifasi (javob kaliti bilan)</option>
-                <option value="quiz">Test</option>
+                <option value="quiz">Variantli test</option>
               </select>
             </label>
             <label>

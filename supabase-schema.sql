@@ -201,6 +201,9 @@ create table if not exists public.student_group_memberships (
   assigned_at timestamptz not null default now()
 );
 
+create index if not exists student_group_memberships_group_id_idx
+  on public.student_group_memberships(group_id, student_id);
+
 create table if not exists public.student_group_teachers (
   group_id uuid not null references public.student_groups(id) on delete cascade,
   teacher_user_id uuid not null references public.profiles(id) on delete cascade,
@@ -572,6 +575,8 @@ on conflict (content_key) do nothing;
 create table if not exists public.learning_tasks (
   id uuid primary key default gen_random_uuid(),
   course_id uuid not null references public.courses(id) on delete cascade,
+  group_id uuid references public.student_groups(id),
+  module_name text not null default 'Umumiy',
   task_type text not null check (task_type in ('quiz', 'homework', 'text')),
   title text not null check (length(btrim(title)) between 1 and 120),
   description text not null check (length(btrim(description)) between 1 and 1200),
@@ -587,6 +592,44 @@ alter table public.learning_tasks
 alter table public.learning_tasks
   add constraint learning_tasks_task_type_check
   check (task_type in ('quiz', 'homework', 'text'));
+alter table public.learning_tasks
+  add column if not exists group_id uuid references public.student_groups(id),
+  add column if not exists module_name text not null default 'Umumiy';
+alter table public.learning_tasks
+  drop constraint if exists learning_tasks_module_name_check;
+alter table public.learning_tasks
+  add constraint learning_tasks_module_name_check
+  check (length(btrim(module_name)) between 1 and 80);
+
+create or replace function public.ensure_learning_task_group_course()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  group_course_id uuid;
+begin
+  if new.group_id is null then
+    return new;
+  end if;
+
+  select course_id into group_course_id
+  from public.student_groups
+  where id = new.group_id;
+
+  if group_course_id is distinct from new.course_id then
+    raise exception 'Vazifa va guruh bir fanga tegishli bo‘lishi kerak.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists learning_tasks_group_course_check on public.learning_tasks;
+create trigger learning_tasks_group_course_check
+  before insert or update of group_id, course_id
+  on public.learning_tasks
+  for each row execute function public.ensure_learning_task_group_course();
 
 create table if not exists public.course_lessons (
   course_id uuid primary key references public.courses(id) on delete cascade,
@@ -684,6 +727,8 @@ where created_by is null
 
 create index if not exists learning_tasks_course_published_idx
   on public.learning_tasks(course_id, is_published, sort_order);
+create index if not exists learning_tasks_group_idx
+  on public.learning_tasks(group_id, is_published);
 create index if not exists learning_questions_task_order_idx
   on public.learning_questions(task_id, sort_order);
 create index if not exists learning_quiz_attempts_user_task_idx
@@ -715,6 +760,26 @@ revoke all on function public.is_learning_reviewer() from public, anon;
 grant execute on function public.is_learning_reviewer() to authenticated;
 
 drop function if exists public.create_learning_task(uuid, text, text, text, integer, jsonb);
+drop function if exists public.create_learning_task(uuid, text, text, text, integer, jsonb, text);
+
+create or replace function public.can_access_learning_group(p_group_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p_group_id is null or exists (
+    select 1
+    from public.student_group_memberships as membership
+    join public.students as student on student.id = membership.student_id
+    where membership.group_id = p_group_id
+      and student.auth_user_id = auth.uid()
+  );
+$$;
+
+revoke all on function public.can_access_learning_group(uuid) from public, anon;
+grant execute on function public.can_access_learning_group(uuid) to authenticated;
 
 create or replace function public.create_learning_task(
   p_course_id uuid,
@@ -723,7 +788,9 @@ create or replace function public.create_learning_task(
   p_description text,
   p_coin_reward integer,
   p_questions jsonb,
-  p_correct_answer text default null
+  p_correct_answer text default null,
+  p_group_id uuid default null,
+  p_module_name text default 'Umumiy'
 )
 returns uuid
 language plpgsql
@@ -746,6 +813,9 @@ begin
     or p_description is null or length(btrim(p_description)) not between 1 and 1200 then
     raise exception 'Vazifa nomi yoki ko‘rsatmasi noto‘g‘ri.';
   end if;
+  if p_module_name is null or length(btrim(p_module_name)) not between 1 and 80 then
+    raise exception 'Modul nomi 1–80 belgi bo‘lishi kerak.';
+  end if;
   if p_coin_reward not between 1 and 100 then
     raise exception 'Coin miqdori 1 dan 100 gacha bo‘lishi kerak.';
   end if;
@@ -759,6 +829,12 @@ begin
   if not exists (select 1 from public.courses where id = p_course_id) then
     raise exception 'Tanlangan fan topilmadi.';
   end if;
+  if p_group_id is not null and not exists (
+    select 1 from public.student_groups
+    where id = p_group_id and course_id = p_course_id
+  ) then
+    raise exception 'Tanlangan guruh ushbu fanga tegishli emas.';
+  end if;
   if jsonb_typeof(p_questions) is distinct from 'array' then
     raise exception 'Savollar ro‘yxati noto‘g‘ri.';
   end if;
@@ -770,9 +846,10 @@ begin
   end if;
 
   insert into public.learning_tasks (
-    course_id, task_type, title, description, coin_reward, created_by
+    course_id, group_id, module_name, task_type, title, description, coin_reward, created_by
   ) values (
-    p_course_id, p_task_type, btrim(p_title), btrim(p_description), p_coin_reward, auth.uid()
+    p_course_id, p_group_id, btrim(p_module_name), p_task_type,
+    btrim(p_title), btrim(p_description), p_coin_reward, auth.uid()
   )
   returning id into created_task_id;
 
@@ -848,7 +925,8 @@ begin
   from public.learning_tasks
   where id = p_task_id
     and task_type = 'quiz'
-    and is_published;
+    and is_published
+    and public.can_access_learning_group(group_id);
   if not found then
     raise exception 'Test topilmadi yoki nashr qilinmagan.';
   end if;
@@ -953,7 +1031,8 @@ begin
     on answer_key.task_id = task.id
   where task.id = p_task_id
     and task.task_type in ('homework', 'text')
-    and task.is_published;
+    and task.is_published
+    and public.can_access_learning_group(task.group_id);
   if not found then
     raise exception 'Uy vazifasi topilmadi yoki nashr qilinmagan.';
   end if;
@@ -1076,11 +1155,11 @@ begin
 end;
 $$;
 
-revoke all on function public.create_learning_task(uuid, text, text, text, integer, jsonb, text) from public, anon;
+revoke all on function public.create_learning_task(uuid, text, text, text, integer, jsonb, text, uuid, text) from public, anon;
 revoke all on function public.submit_learning_quiz(uuid, jsonb) from public, anon;
 revoke all on function public.submit_homework(uuid, text) from public, anon;
 revoke all on function public.review_homework(uuid, boolean, text) from public, anon;
-grant execute on function public.create_learning_task(uuid, text, text, text, integer, jsonb, text) to authenticated;
+grant execute on function public.create_learning_task(uuid, text, text, text, integer, jsonb, text, uuid, text) to authenticated;
 grant execute on function public.submit_learning_quiz(uuid, jsonb) to authenticated;
 grant execute on function public.submit_homework(uuid, text) to authenticated;
 grant execute on function public.review_homework(uuid, boolean, text) to authenticated;
@@ -1118,7 +1197,10 @@ create policy course_lessons_admin_manage
 drop policy if exists learning_tasks_authenticated_read on public.learning_tasks;
 create policy learning_tasks_authenticated_read
   on public.learning_tasks for select to authenticated
-  using (is_published or (select public.is_learning_reviewer()));
+  using (
+    (is_published and (select public.can_access_learning_group(group_id)))
+    or (select public.is_learning_reviewer())
+  );
 drop policy if exists learning_tasks_admin_manage on public.learning_tasks;
 create policy learning_tasks_admin_manage
   on public.learning_tasks for all to authenticated
@@ -1137,9 +1219,11 @@ create policy learning_questions_published_read
   using (
     exists (
       select 1 from public.learning_tasks as task
-      where task.id = learning_questions.task_id and task.is_published
+      where task.id = learning_questions.task_id
+        and task.is_published
+        and (select public.can_access_learning_group(task.group_id))
     )
-    or (select public.is_admin())
+    or (select public.is_learning_reviewer())
   );
 drop policy if exists learning_questions_admin_manage on public.learning_questions;
 create policy learning_questions_admin_manage

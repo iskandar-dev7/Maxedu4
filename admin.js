@@ -48,6 +48,8 @@ const siteContentFields = document.querySelector("#site-content-fields");
 const siteContentStatus = document.querySelector("#site-content-status");
 const learningTaskForm = document.querySelector("#learning-task-form");
 const learningCourseInput = document.querySelector("#learning-course");
+const learningTaskModuleInput = document.querySelector("#learning-task-module");
+const learningTaskGroupInput = document.querySelector("#learning-task-group");
 const learningTaskTypeInput = document.querySelector("#learning-task-type");
 const learningTaskTitleInput = document.querySelector("#learning-task-title");
 const learningTaskDescriptionInput = document.querySelector("#learning-task-description");
@@ -95,7 +97,7 @@ const requiredTableColumns = {
   reviews: "id",
   site_content: "content_key",
   course_lessons: "course_id, file_name, file_path",
-  learning_tasks: "id",
+  learning_tasks: "id, group_id, module_name",
   learning_homework_answer_keys: "task_id",
   learning_questions: "id",
   learning_answer_keys: "question_id",
@@ -399,7 +401,7 @@ function renderLearningAdminTasks() {
 
     row.className = "learning-admin-task";
     title.textContent = task.title;
-    details.textContent = `${getCourseName(task.course_id)} · ${task.task_type === "quiz" ? "Test" : task.task_type === "text" ? "Matnli uy vazifasi" : "Uy vazifasi"} · ${task.coin_reward} coin`;
+    details.textContent = `${getCourseName(task.course_id)} · ${task.module_name || "Umumiy"} · ${task.group_id ? getGroupName(task.group_id) : "Barcha guruhlar"} · ${task.task_type === "quiz" ? "Variantli test" : task.task_type === "text" ? "Matnli uy vazifasi" : "Uy vazifasi"} · ${task.coin_reward} coin`;
     copy.append(title, details);
     toggle.className = task.is_published ? "danger-button" : "save-row-button";
     toggle.type = "button";
@@ -424,7 +426,7 @@ function renderLearningAdminTasks() {
 async function refreshLearningAdminTasks() {
   const result = await runDatabaseRequest(
     client.from("learning_tasks")
-      .select("id, course_id, task_type, title, description, coin_reward, is_published, created_at")
+      .select("id, course_id, group_id, module_name, task_type, title, description, coin_reward, is_published, created_at")
       .order("created_at", { ascending: false }),
     "Darslar va testlarni yuklab bo‘lmadi"
   );
@@ -690,7 +692,7 @@ function renderCourseHomeworkSection(course, section) {
 
     row.className = "course-homework-row";
     name.textContent = task.title;
-    details.textContent = `${task.is_published ? "Saytda nashr qilingan" : "Yashirilgan"} · ${task.task_type === "quiz" ? "Test" : task.task_type === "text" ? "Matnli uy vazifasi" : "Uy vazifasi"} · ${task.coin_reward} coin`;
+    details.textContent = `${task.is_published ? "Saytda nashr qilingan" : "Yashirilgan"} · ${task.module_name || "Umumiy"} · ${task.group_id ? getGroupName(task.group_id) : "Barcha guruhlar"} · ${task.task_type === "quiz" ? "Variantli test" : task.task_type === "text" ? "Matnli uy vazifasi" : "Uy vazifasi"} · ${task.coin_reward} coin`;
     copy.append(name, details);
     toggleButton.className = task.is_published ? "danger-button" : "save-row-button";
     toggleButton.type = "button";
@@ -720,7 +722,7 @@ function renderCourseHomeworkSection(course, section) {
   textChoice.innerHTML = "<strong>Matnli uy vazifa</strong><span>O‘quvchi javobini matn ko‘rinishida topshiradi</span>";
   quizChoice.type = "button";
   quizChoice.className = "course-task-choice";
-  quizChoice.innerHTML = "<strong>Test</strong><span>Variantli savollar qo‘shiladi</span>";
+  quizChoice.innerHTML = "<strong>Variantli test</strong><span>Har savolga 4 ta javob va to‘g‘ri variant belgilanadi</span>";
   chooser.append(textChoice, quizChoice);
   formWrap.className = "course-task-form-wrap";
   formWrap.hidden = true;
@@ -735,6 +737,10 @@ function renderCourseHomeworkSection(course, section) {
     const fields = document.createElement("div");
     const titleLabel = document.createElement("label");
     const titleInput = document.createElement("input");
+    const moduleLabel = document.createElement("label");
+    const moduleInput = document.createElement("input");
+    const groupLabel = document.createElement("label");
+    const groupSelect = document.createElement("select");
     const rewardLabel = document.createElement("label");
     const rewardInput = document.createElement("input");
     const descriptionLabel = document.createElement("label");
@@ -750,6 +756,18 @@ function renderCourseHomeworkSection(course, section) {
     titleInput.required = true;
     titleInput.placeholder = taskType === "quiz" ? "Masalan, 5-mavzu testi" : "Masalan, 5-mavzu mashqlari";
     titleLabel.append(titleInput);
+
+    moduleLabel.textContent = "Modul";
+    moduleInput.type = "text";
+    moduleInput.maxLength = 80;
+    moduleInput.value = "Umumiy";
+    moduleInput.placeholder = "Masalan, 1-modul";
+    moduleInput.required = true;
+    moduleLabel.append(moduleInput);
+
+    groupLabel.textContent = "Guruhga biriktirish";
+    fillTaskGroupOptions(groupSelect, course.id);
+    groupLabel.append(groupSelect);
 
     rewardLabel.textContent = "Mukofot (coin)";
     rewardInput.type = "number";
@@ -770,7 +788,7 @@ function renderCourseHomeworkSection(course, section) {
     descriptionLabel.className = "course-homework-description";
     descriptionLabel.append(descriptionInput);
 
-    fields.append(titleLabel, rewardLabel, descriptionLabel);
+    fields.append(titleLabel, moduleLabel, groupLabel, rewardLabel, descriptionLabel);
     status.className = "course-homework-status";
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
@@ -779,7 +797,16 @@ function renderCourseHomeworkSection(course, section) {
     submitButton.textContent = taskType === "quiz" ? "Testni qo‘shish" : "Uy vazifasini qo‘shish";
     form.append(fields, status);
 
-    return { form, titleInput, rewardInput, descriptionInput, status, submitButton };
+    return {
+      form,
+      titleInput,
+      moduleInput,
+      groupSelect,
+      rewardInput,
+      descriptionInput,
+      status,
+      submitButton
+    };
   }
 
   function openTextForm() {
@@ -793,10 +820,11 @@ function renderCourseHomeworkSection(course, section) {
       event.preventDefault();
       if (!isAdmin) return;
       const title = parts.titleInput.value.trim();
+      const moduleName = parts.moduleInput.value.trim();
       const description = parts.descriptionInput.value.trim();
       const reward = Number(parts.rewardInput.value);
-      if (!title || !description || !Number.isInteger(reward) || reward < 1 || reward > 100) {
-        parts.status.textContent = "Nom, ko‘rsatma va coin miqdorini tekshiring.";
+      if (!title || !moduleName || !description || !Number.isInteger(reward) || reward < 1 || reward > 100) {
+        parts.status.textContent = "Nom, modul, ko‘rsatma va coin miqdorini tekshiring.";
         parts.status.classList.add("is-error");
         return;
       }
@@ -810,7 +838,9 @@ function renderCourseHomeworkSection(course, section) {
           p_description: description,
           p_coin_reward: reward,
           p_questions: [],
-          p_correct_answer: null
+          p_correct_answer: null,
+          p_group_id: parts.groupSelect.value || null,
+          p_module_name: moduleName
         }),
         "Matnli uy vazifani yaratib bo‘lmadi"
       );
@@ -889,6 +919,7 @@ function renderCourseHomeworkSection(course, section) {
     parts.form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const title = parts.titleInput.value.trim();
+      const moduleName = parts.moduleInput.value.trim();
       const description = parts.descriptionInput.value.trim();
       const reward = Number(parts.rewardInput.value);
       const questions = Array.from(questionsList.querySelectorAll(".course-quiz-question")).map((card) => ({
@@ -896,10 +927,10 @@ function renderCourseHomeworkSection(course, section) {
         options: Array.from(card.querySelectorAll(".course-quiz-options input")).map((input) => input.value.trim()),
         correct_option: Number(card.querySelector("select").value)
       }));
-      if (!title || !description || questions.length === 0
+      if (!title || !moduleName || !description || questions.length === 0
         || questions.some((question) => !question.prompt || question.options.some((option) => !option))
         || !Number.isInteger(reward) || reward < 1 || reward > 100) {
-        parts.status.textContent = "Test ma’lumotlari, barcha savollar va coin miqdorini tekshiring.";
+        parts.status.textContent = "Test nomi, modul, barcha savollar va coin miqdorini tekshiring.";
         parts.status.classList.add("is-error");
         return;
       }
@@ -912,7 +943,9 @@ function renderCourseHomeworkSection(course, section) {
           p_description: description,
           p_coin_reward: reward,
           p_questions: questions,
-          p_correct_answer: null
+          p_correct_answer: null,
+          p_group_id: parts.groupSelect.value || null,
+          p_module_name: moduleName
         }),
         "Testni yaratib bo‘lmadi"
       );
@@ -1113,6 +1146,20 @@ function studentsForFilter(filter) {
 function getGroupName(groupId) {
   const group = studentGroups.find((item) => item.id === groupId);
   return group ? `${group.name} · ${group.level}` : "Guruhsiz";
+}
+
+function fillTaskGroupOptions(select, courseId) {
+  const options = [createOption("", "Barcha guruhlar")];
+  studentGroups
+    .filter((group) => group.course_id === courseId)
+    .forEach((group) => {
+      options.push(createOption(group.id, `${group.name} · ${group.level}`));
+    });
+  select.replaceChildren(...options);
+}
+
+function refreshLearningTaskGroupOptions() {
+  fillTaskGroupOptions(learningTaskGroupInput, learningCourseInput.value);
 }
 
 function renderGroups() {
@@ -1703,6 +1750,7 @@ async function refreshGroups() {
   }
   studentGroups = groupsResult.data;
   groupTeachers = teachersResult.data;
+  refreshLearningTaskGroupOptions();
   renderGroups();
   return true;
 }
@@ -1750,7 +1798,7 @@ async function refreshCourseTeachers() {
 async function refreshCourseHomework() {
   const result = await runDatabaseRequest(
     client.from("learning_tasks")
-      .select("id, course_id, task_type, title, description, coin_reward, is_published, created_at")
+      .select("id, course_id, group_id, module_name, task_type, title, description, coin_reward, is_published, created_at")
       .in("task_type", ["homework", "text", "quiz"])
       .order("created_at", { ascending: false }),
     "Uy vazifalarini yuklab bo‘lmadi"
@@ -1880,7 +1928,7 @@ async function initializeAdmin(user) {
 
   const teacherTableColumns = {
     courses: "id",
-    learning_tasks: "id",
+    learning_tasks: "id, group_id, module_name",
     learning_questions: "id",
     homework_submissions: "id",
     student_coin_transactions: "id"
@@ -2166,6 +2214,8 @@ learningTaskForm.addEventListener("submit", async (event) => {
 
   const courseId = learningCourseInput.value;
   const taskType = learningTaskTypeInput.value;
+  const moduleName = learningTaskModuleInput.value.trim();
+  const groupId = learningTaskGroupInput.value || null;
   const title = learningTaskTitleInput.value.trim();
   const description = learningTaskDescriptionInput.value.trim();
   const correctAnswer = learningHomeworkAnswerInput.value.trim();
@@ -2177,8 +2227,8 @@ learningTaskForm.addEventListener("submit", async (event) => {
     learningCourseInput.focus();
     return;
   }
-  if (!title || !description || !Number.isInteger(reward) || reward < 1 || reward > 100) {
-    showLearningAdminFormStatus("Nom, ko‘rsatma va 1–100 oralig‘idagi coin miqdorini tekshiring.", true);
+  if (!title || !moduleName || !description || !Number.isInteger(reward) || reward < 1 || reward > 100) {
+    showLearningAdminFormStatus("Nom, modul, ko‘rsatma va 1–100 oralig‘idagi coin miqdorini tekshiring.", true);
     return;
   }
   if (taskType === "homework" && !correctAnswer) {
@@ -2210,7 +2260,9 @@ learningTaskForm.addEventListener("submit", async (event) => {
       p_description: description,
       p_coin_reward: reward,
       p_questions: questions,
-      p_correct_answer: taskType === "homework" ? correctAnswer : null
+      p_correct_answer: taskType === "homework" ? correctAnswer : null,
+      p_group_id: groupId,
+      p_module_name: moduleName
     }),
     "Vazifani yaratib bo‘lmadi"
   );
@@ -2221,11 +2273,14 @@ learningTaskForm.addEventListener("submit", async (event) => {
   }
 
   learningTaskForm.reset();
+  refreshLearningTaskGroupOptions();
   learningQuestionEditorList.replaceChildren();
   updateLearningTaskType();
   showLearningAdminFormStatus("Vazifa Supabase’da saqlandi va fan sahifasida ko‘rinadi.");
   await Promise.all([refreshLearningAdminTasks(), refreshHomeworkReviews()]);
 });
+
+learningCourseInput.addEventListener("change", refreshLearningTaskGroupOptions);
 
 groupForm.addEventListener("submit", async (event) => {
   event.preventDefault();
