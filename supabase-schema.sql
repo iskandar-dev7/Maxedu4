@@ -572,7 +572,7 @@ on conflict (content_key) do nothing;
 create table if not exists public.learning_tasks (
   id uuid primary key default gen_random_uuid(),
   course_id uuid not null references public.courses(id) on delete cascade,
-  task_type text not null check (task_type in ('quiz', 'homework')),
+  task_type text not null check (task_type in ('quiz', 'homework', 'text')),
   title text not null check (length(btrim(title)) between 1 and 120),
   description text not null check (length(btrim(description)) between 1 and 1200),
   coin_reward integer not null check (coin_reward between 1 and 100),
@@ -581,6 +581,12 @@ create table if not exists public.learning_tasks (
   created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now()
 );
+
+alter table public.learning_tasks
+  drop constraint if exists learning_tasks_task_type_check;
+alter table public.learning_tasks
+  add constraint learning_tasks_task_type_check
+  check (task_type in ('quiz', 'homework', 'text'));
 
 create table if not exists public.course_lessons (
   course_id uuid primary key references public.courses(id) on delete cascade,
@@ -733,7 +739,7 @@ begin
   if not public.is_admin() then
     raise exception 'Faqat administrator vazifa qo‘sha oladi.';
   end if;
-  if p_task_type not in ('quiz', 'homework') then
+  if p_task_type not in ('quiz', 'homework', 'text') then
     raise exception 'Vazifa turi noto‘g‘ri.';
   end if;
   if p_title is null or length(btrim(p_title)) not between 1 and 120
@@ -747,8 +753,8 @@ begin
     and (p_correct_answer is null or length(btrim(p_correct_answer)) not between 1 and 500) then
     raise exception 'Uy vazifasi uchun to‘g‘ri javobni kiriting (1–500 belgi).';
   end if;
-  if p_task_type = 'quiz' and p_correct_answer is not null then
-    raise exception 'Test uchun uy vazifasi javob kalitini yuborib bo‘lmaydi.';
+  if p_task_type in ('quiz', 'text') and p_correct_answer is not null then
+    raise exception 'Test va matnli uy vazifa uchun javob kaliti yuborib bo‘lmaydi.';
   end if;
   if not exists (select 1 from public.courses where id = p_course_id) then
     raise exception 'Tanlangan fan topilmadi.';
@@ -759,7 +765,7 @@ begin
   if p_task_type = 'quiz' and jsonb_array_length(p_questions) = 0 then
     raise exception 'Testda kamida bitta savol bo‘lishi kerak.';
   end if;
-  if p_task_type = 'homework' and jsonb_array_length(p_questions) <> 0 then
+  if p_task_type in ('homework', 'text') and jsonb_array_length(p_questions) <> 0 then
     raise exception 'Uy vazifasiga test savollari berib bo‘lmaydi.';
   end if;
 
@@ -946,7 +952,7 @@ begin
   left join public.learning_homework_answer_keys as answer_key
     on answer_key.task_id = task.id
   where task.id = p_task_id
-    and task.task_type = 'homework'
+    and task.task_type in ('homework', 'text')
     and task.is_published;
   if not found then
     raise exception 'Uy vazifasi topilmadi yoki nashr qilinmagan.';

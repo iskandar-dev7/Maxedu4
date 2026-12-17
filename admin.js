@@ -399,7 +399,7 @@ function renderLearningAdminTasks() {
 
     row.className = "learning-admin-task";
     title.textContent = task.title;
-    details.textContent = `${getCourseName(task.course_id)} · ${task.task_type === "quiz" ? "Test" : "Uy vazifasi"} · ${task.coin_reward} coin`;
+    details.textContent = `${getCourseName(task.course_id)} · ${task.task_type === "quiz" ? "Test" : task.task_type === "text" ? "Matnli uy vazifasi" : "Uy vazifasi"} · ${task.coin_reward} coin`;
     copy.append(title, details);
     toggle.className = task.is_published ? "danger-button" : "save-row-button";
     toggle.type = "button";
@@ -652,25 +652,28 @@ function renderCourseHomeworkSection(course, section) {
   section.replaceChildren();
   section.className = "course-admin-homework";
 
+  const headingRow = document.createElement("div");
   const heading = document.createElement("h4");
+  const addButton = document.createElement("button");
   const taskList = document.createElement("div");
-  const form = document.createElement("form");
-  const fields = document.createElement("div");
-  const titleLabel = document.createElement("label");
-  const titleInput = document.createElement("input");
-  const rewardLabel = document.createElement("label");
-  const rewardInput = document.createElement("input");
-  const descriptionLabel = document.createElement("label");
-  const descriptionInput = document.createElement("textarea");
-  const answerLabel = document.createElement("label");
-  const answerInput = document.createElement("input");
-  const status = document.createElement("p");
-  const submitButton = document.createElement("button");
+  const chooser = document.createElement("div");
+  const textChoice = document.createElement("button");
+  const quizChoice = document.createElement("button");
+  const formWrap = document.createElement("div");
 
-  heading.textContent = "Uy vazifalari";
+  headingRow.className = "course-homework-heading";
+  heading.textContent = "Uyga vazifa";
+  addButton.type = "button";
+  addButton.className = "secondary-button course-add-task-button";
+  addButton.textContent = "+ Uyga vazifa qo‘shish";
+  headingRow.append(heading, addButton);
+
   taskList.className = "course-homework-list";
 
-  const tasks = courseHomeworkTasks.filter((task) => task.course_id === course.id);
+  const tasks = courseHomeworkTasks.filter((task) =>
+    task.course_id === course.id
+    && ["homework", "text", "quiz"].includes(task.task_type)
+  );
   if (tasks.length === 0) {
     const emptyState = document.createElement("p");
     emptyState.className = "empty-state";
@@ -687,7 +690,7 @@ function renderCourseHomeworkSection(course, section) {
 
     row.className = "course-homework-row";
     name.textContent = task.title;
-    details.textContent = `${task.is_published ? "Saytda nashr qilingan" : "Yashirilgan"} · ${task.coin_reward} coin`;
+    details.textContent = `${task.is_published ? "Saytda nashr qilingan" : "Yashirilgan"} · ${task.task_type === "quiz" ? "Test" : task.task_type === "text" ? "Matnli uy vazifasi" : "Uy vazifasi"} · ${task.coin_reward} coin`;
     copy.append(name, details);
     toggleButton.className = task.is_published ? "danger-button" : "save-row-button";
     toggleButton.type = "button";
@@ -710,105 +713,223 @@ function renderCourseHomeworkSection(course, section) {
     taskList.append(row);
   });
 
-  form.className = "course-homework-form";
-  fields.className = "course-homework-form-grid";
-  titleLabel.textContent = "Uy vazifasi nomi";
-  titleInput.name = "title";
-  titleInput.type = "text";
-  titleInput.maxLength = 120;
-  titleInput.required = true;
-  titleInput.placeholder = "Masalan, 5-mavzu mashqlari";
-  titleLabel.append(titleInput);
+  chooser.className = "course-task-chooser";
+  chooser.hidden = true;
+  textChoice.type = "button";
+  textChoice.className = "course-task-choice";
+  textChoice.innerHTML = "<strong>Matnli uy vazifa</strong><span>O‘quvchi javobini matn ko‘rinishida topshiradi</span>";
+  quizChoice.type = "button";
+  quizChoice.className = "course-task-choice";
+  quizChoice.innerHTML = "<strong>Test</strong><span>Variantli savollar qo‘shiladi</span>";
+  chooser.append(textChoice, quizChoice);
+  formWrap.className = "course-task-form-wrap";
+  formWrap.hidden = true;
 
-  rewardLabel.textContent = "Mukofot (coin)";
-  rewardInput.name = "coin_reward";
-  rewardInput.type = "number";
-  rewardInput.min = "1";
-  rewardInput.max = "100";
-  rewardInput.step = "1";
-  rewardInput.value = "10";
-  rewardInput.required = true;
-  rewardLabel.append(rewardInput);
-
-  descriptionLabel.textContent = "O‘quvchiga ko‘rsatma";
-  descriptionInput.name = "description";
-  descriptionInput.rows = 3;
-  descriptionInput.maxLength = 1200;
-  descriptionInput.required = true;
-  descriptionInput.placeholder = "Uy vazifasini qanday bajarishni yozing";
-  descriptionLabel.className = "course-homework-description";
-  descriptionLabel.append(descriptionInput);
-
-  answerLabel.textContent = "To‘g‘ri javob";
-  answerInput.name = "correct_answer";
-  answerInput.type = "text";
-  answerInput.maxLength = 500;
-  answerInput.required = true;
-  answerInput.placeholder = "O‘quvchi kiritishi kerak bo‘lgan javob";
-  answerLabel.append(answerInput);
-
-  status.className = "course-homework-status";
-  status.setAttribute("role", "status");
-  status.setAttribute("aria-live", "polite");
-  submitButton.className = "primary-button";
-  submitButton.type = "submit";
-  submitButton.textContent = "Uy vazifasini qo‘shish";
-  fields.append(titleLabel, rewardLabel, descriptionLabel, answerLabel);
-  form.append(fields, status, submitButton);
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (!isAdmin) {
-      status.textContent = "Uy vazifasini faqat administrator qo‘sha oladi.";
-      status.classList.add("is-error");
-      return;
-    }
-
-    const title = titleInput.value.trim();
-    const description = descriptionInput.value.trim();
-    const correctAnswer = answerInput.value.trim();
-    const reward = Number(rewardInput.value);
-    if (!title || !description || !correctAnswer || !Number.isInteger(reward) || reward < 1 || reward > 100) {
-      status.textContent = "Vazifa ma’lumotlarini va 1–100 oralig‘idagi coin miqdorini tekshiring.";
-      status.classList.add("is-error");
-      return;
-    }
-
-    submitButton.disabled = true;
-    status.classList.remove("is-error");
-    status.textContent = "Uy vazifasi saqlanmoqda...";
-    const result = await runDatabaseRequest(
-      client.rpc("create_learning_task", {
-        p_course_id: course.id,
-        p_task_type: "homework",
-        p_title: title,
-        p_description: description,
-        p_coin_reward: reward,
-        p_questions: [],
-        p_correct_answer: correctAnswer
-      }),
-      "Uy vazifasini yaratib bo‘lmadi"
-    );
-    if (!result) {
-      status.textContent = adminStatus.textContent;
-      status.classList.add("is-error");
-      submitButton.disabled = false;
-      return;
-    }
-
-    const refreshed = await refreshCourseHomework();
-    const currentSection = courseAdminList.querySelector(
-      `.course-admin-card[data-course-id="${course.id}"] .course-admin-homework`
-    );
-    const currentStatus = currentSection?.querySelector(".course-homework-status");
-    if (currentStatus) {
-      currentStatus.textContent = refreshed
-        ? "Uy vazifasi qo‘shildi va shu fanga biriktirildi."
-        : "Uy vazifasi saqlandi, ammo ro‘yxatni yangilab bo‘lmadi.";
-      currentStatus.classList.toggle("is-error", !refreshed);
-    }
+  addButton.addEventListener("click", () => {
+    chooser.hidden = !chooser.hidden;
+    formWrap.hidden = true;
   });
 
-  section.append(heading, taskList, form);
+  function createTaskFields(taskType) {
+    const form = document.createElement("form");
+    const fields = document.createElement("div");
+    const titleLabel = document.createElement("label");
+    const titleInput = document.createElement("input");
+    const rewardLabel = document.createElement("label");
+    const rewardInput = document.createElement("input");
+    const descriptionLabel = document.createElement("label");
+    const descriptionInput = document.createElement("textarea");
+    const status = document.createElement("p");
+    const submitButton = document.createElement("button");
+
+    form.className = "course-homework-form";
+    fields.className = "course-homework-form-grid";
+    titleLabel.textContent = taskType === "quiz" ? "Test nomi" : "Uy vazifa nomi";
+    titleInput.type = "text";
+    titleInput.maxLength = 120;
+    titleInput.required = true;
+    titleInput.placeholder = taskType === "quiz" ? "Masalan, 5-mavzu testi" : "Masalan, 5-mavzu mashqlari";
+    titleLabel.append(titleInput);
+
+    rewardLabel.textContent = "Mukofot (coin)";
+    rewardInput.type = "number";
+    rewardInput.min = "1";
+    rewardInput.max = "100";
+    rewardInput.step = "1";
+    rewardInput.value = "10";
+    rewardInput.required = true;
+    rewardLabel.append(rewardInput);
+
+    descriptionLabel.textContent = "Ko‘rsatma";
+    descriptionInput.rows = 3;
+    descriptionInput.maxLength = 1200;
+    descriptionInput.required = true;
+    descriptionInput.placeholder = taskType === "quiz"
+      ? "O‘quvchiga test bo‘yicha ko‘rsatma bering"
+      : "Uy vazifasini qanday bajarishni yozing";
+    descriptionLabel.className = "course-homework-description";
+    descriptionLabel.append(descriptionInput);
+
+    fields.append(titleLabel, rewardLabel, descriptionLabel);
+    status.className = "course-homework-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    submitButton.className = "primary-button";
+    submitButton.type = "submit";
+    submitButton.textContent = taskType === "quiz" ? "Testni qo‘shish" : "Uy vazifasini qo‘shish";
+    form.append(fields, status);
+
+    return { form, titleInput, rewardInput, descriptionInput, status, submitButton };
+  }
+
+  function openTextForm() {
+    chooser.hidden = true;
+    formWrap.hidden = false;
+    formWrap.replaceChildren();
+    const parts = createTaskFields("text");
+    parts.form.append(parts.submitButton);
+
+    parts.form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!isAdmin) return;
+      const title = parts.titleInput.value.trim();
+      const description = parts.descriptionInput.value.trim();
+      const reward = Number(parts.rewardInput.value);
+      if (!title || !description || !Number.isInteger(reward) || reward < 1 || reward > 100) {
+        parts.status.textContent = "Nom, ko‘rsatma va coin miqdorini tekshiring.";
+        parts.status.classList.add("is-error");
+        return;
+      }
+      parts.submitButton.disabled = true;
+      parts.status.textContent = "Matnli uy vazifa saqlanmoqda...";
+      const result = await runDatabaseRequest(
+        client.rpc("create_learning_task", {
+          p_course_id: course.id,
+          p_task_type: "text",
+          p_title: title,
+          p_description: description,
+          p_coin_reward: reward,
+          p_questions: [],
+          p_correct_answer: null
+        }),
+        "Matnli uy vazifani yaratib bo‘lmadi"
+      );
+      parts.submitButton.disabled = false;
+      if (!result) {
+        parts.status.textContent = adminStatus.textContent;
+        parts.status.classList.add("is-error");
+        return;
+      }
+      await refreshCourseHomework();
+    });
+    formWrap.append(parts.form);
+  }
+
+  function openQuizForm() {
+    chooser.hidden = true;
+    formWrap.hidden = false;
+    formWrap.replaceChildren();
+    const parts = createTaskFields("quiz");
+    const questionsWrap = document.createElement("div");
+    const questionsHeading = document.createElement("div");
+    const addQuestion = document.createElement("button");
+    const questionsList = document.createElement("div");
+
+    questionsWrap.className = "course-quiz-questions";
+    questionsHeading.className = "course-quiz-heading";
+    questionsHeading.innerHTML = "<strong>Test savollari</strong>";
+    addQuestion.type = "button";
+    addQuestion.className = "secondary-button";
+    addQuestion.textContent = "+ Savol qo‘shish";
+    questionsHeading.append(addQuestion);
+    questionsList.className = "course-quiz-question-list";
+    questionsWrap.append(questionsHeading, questionsList);
+    parts.form.append(questionsWrap, parts.submitButton);
+
+    function addQuestionCard() {
+      const card = document.createElement("div");
+      const promptLabel = document.createElement("label");
+      const promptInput = document.createElement("input");
+      const options = document.createElement("div");
+      const correctLabel = document.createElement("label");
+      const correctSelect = document.createElement("select");
+      card.className = "course-quiz-question";
+      promptLabel.textContent = "Savol";
+      promptInput.type = "text";
+      promptInput.maxLength = 500;
+      promptInput.required = true;
+      promptLabel.append(promptInput);
+      options.className = "course-quiz-options";
+      ["A", "B", "C", "D"].forEach((letter, index) => {
+        const optionLabel = document.createElement("label");
+        const optionInput = document.createElement("input");
+        optionLabel.textContent = `${letter} javob`;
+        optionInput.type = "text";
+        optionInput.maxLength = 200;
+        optionInput.required = true;
+        optionLabel.append(optionInput);
+        options.append(optionLabel);
+        optionInput.dataset.optionIndex = String(index);
+      });
+      correctLabel.textContent = "To‘g‘ri javob";
+      ["A", "B", "C", "D"].forEach((letter, index) => {
+        const option = document.createElement("option");
+        option.value = String(index + 1);
+        option.textContent = `${letter} variant`;
+        correctSelect.append(option);
+      });
+      correctLabel.append(correctSelect);
+      card.append(promptLabel, options, correctLabel);
+      questionsList.append(card);
+    }
+
+    addQuestion.addEventListener("click", addQuestionCard);
+    addQuestionCard();
+
+    parts.form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const title = parts.titleInput.value.trim();
+      const description = parts.descriptionInput.value.trim();
+      const reward = Number(parts.rewardInput.value);
+      const questions = Array.from(questionsList.querySelectorAll(".course-quiz-question")).map((card) => ({
+        prompt: card.querySelector("input[type='text']").value.trim(),
+        options: Array.from(card.querySelectorAll(".course-quiz-options input")).map((input) => input.value.trim()),
+        correct_option: Number(card.querySelector("select").value)
+      }));
+      if (!title || !description || questions.length === 0
+        || questions.some((question) => !question.prompt || question.options.some((option) => !option))
+        || !Number.isInteger(reward) || reward < 1 || reward > 100) {
+        parts.status.textContent = "Test ma’lumotlari, barcha savollar va coin miqdorini tekshiring.";
+        parts.status.classList.add("is-error");
+        return;
+      }
+      parts.submitButton.disabled = true;
+      const result = await runDatabaseRequest(
+        client.rpc("create_learning_task", {
+          p_course_id: course.id,
+          p_task_type: "quiz",
+          p_title: title,
+          p_description: description,
+          p_coin_reward: reward,
+          p_questions: questions,
+          p_correct_answer: null
+        }),
+        "Testni yaratib bo‘lmadi"
+      );
+      parts.submitButton.disabled = false;
+      if (!result) {
+        parts.status.textContent = adminStatus.textContent;
+        parts.status.classList.add("is-error");
+        return;
+      }
+      await refreshCourseHomework();
+    });
+    formWrap.append(parts.form);
+  }
+
+  textChoice.addEventListener("click", openTextForm);
+  quizChoice.addEventListener("click", openQuizForm);
+  section.append(headingRow, taskList, chooser, formWrap);
 }
 
 function renderCourseAdmin() {
@@ -1630,7 +1751,7 @@ async function refreshCourseHomework() {
   const result = await runDatabaseRequest(
     client.from("learning_tasks")
       .select("id, course_id, task_type, title, description, coin_reward, is_published, created_at")
-      .eq("task_type", "homework")
+      .in("task_type", ["homework", "text", "quiz"])
       .order("created_at", { ascending: false }),
     "Uy vazifalarini yuklab bo‘lmadi"
   );

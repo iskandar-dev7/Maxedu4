@@ -1067,7 +1067,11 @@ function renderLearningTask(task, submission, quizRewardEarned) {
   header.className = "learning-task-card-header";
   copy.className = "learning-task-copy";
   tag.className = "learning-task-tag";
-  tag.textContent = task.task_type === "quiz" ? "Interaktiv test" : "Uy vazifasi";
+  tag.textContent = task.task_type === "quiz"
+    ? "Interaktiv test"
+    : task.task_type === "text"
+      ? "Matnli uy vazifasi"
+      : "Uy vazifasi";
   title.textContent = task.title;
   description.textContent = task.description;
   reward.className = "learning-task-reward";
@@ -1121,7 +1125,7 @@ function updateCourseProgressStats() {
 function updateMonthlyHomeworkProgress(tasks, submissionByTask) {
   const now = new Date();
   const monthTasks = tasks.filter((task) => {
-    if (task.task_type !== "homework" || !task.created_at) {
+    if (!["homework", "text"].includes(task.task_type) || !task.created_at) {
       return false;
     }
     const assignedAt = new Date(task.created_at);
@@ -1216,7 +1220,7 @@ function renderCourseLearningPath(tasks, submissionByTask = new Map(), rewardedQ
   };
 
   const quizTask = tasks.find((task) => task.task_type === "quiz");
-  const homeworkTask = tasks.find((task) => task.task_type === "homework");
+  const homeworkTask = tasks.find((task) => ["homework", "text"].includes(task.task_type));
   const completed = [
     true,
     taskComplete(tasks[0]),

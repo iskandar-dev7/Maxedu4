@@ -594,6 +594,122 @@ a {
   font-size: 13px;
 }
 
+.course-homework-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.course-homework-heading h4 {
+  margin: 0;
+}
+
+.course-add-task-button {
+  flex: 0 0 auto;
+}
+
+.course-task-chooser {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--admin-line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.course-task-chooser[hidden],
+.course-task-form-wrap[hidden] {
+  display: none;
+}
+
+.course-task-choice {
+  display: grid;
+  gap: 4px;
+  min-height: 72px;
+  padding: 12px;
+  border: 1px solid #dde4f0;
+  border-radius: 9px;
+  background: #f8faff;
+  color: var(--admin-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.course-task-choice:hover {
+  border-color: #4d83ff;
+  background: #f2f6ff;
+}
+
+.course-task-choice strong {
+  font-size: 12px;
+}
+
+.course-task-choice span {
+  color: var(--admin-muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.course-task-form-wrap {
+  margin-top: 12px;
+}
+
+.course-quiz-questions {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--admin-line);
+}
+
+.course-quiz-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+.course-quiz-question-list {
+  display: grid;
+  gap: 10px;
+}
+
+.course-quiz-question {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--admin-line);
+  border-radius: 9px;
+  background: #fff;
+}
+
+.course-quiz-question > label,
+.course-quiz-options label {
+  display: grid;
+  gap: 6px;
+  color: #59647a;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.course-quiz-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.course-quiz-question select {
+  width: 160px;
+  min-height: 39px;
+  padding: 8px 10px;
+  border: 1px solid #e1e6ef;
+  border-radius: 8px;
+  background: #fff;
+}
+
 .course-homework-list {
   display: grid;
   gap: 8px;
@@ -1530,6 +1646,8 @@ tbody tr:last-child td {
 
   .learning-task-form-grid,
   .course-homework-form-grid,
+  .course-task-chooser,
+  .course-quiz-options,
   .learning-question-options {
     grid-template-columns: 1fr;
   }
