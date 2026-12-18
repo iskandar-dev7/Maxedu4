@@ -169,6 +169,7 @@
 
       <nav class="navigation" id="primary-navigation" aria-label="Asosiy menyu">
         <a class="nav-link active" href="#bosh-sahifa">Bosh sahifa</a>
+        <a class="nav-link" href="#coin-shop">Coin do‘koni</a>
         <a class="nav-link" href="#kurslar">Kurslar</a>
         <a class="nav-link" href="#aloqa">Aloqa</a>
       </nav>
@@ -237,6 +238,59 @@
         <article><span aria-hidden="true">🧭</span><div><h2 data-site-content="benefit_one_title">O‘zingizga mos fan</h2><p data-site-content="benefit_one_text">Qiziqqan yo‘nalishingizni tanlang.</p></div></article>
         <article><span aria-hidden="true">⚡</span><div><h2 data-site-content="benefit_two_title">Qisqa mashqlar</h2><p data-site-content="benefit_two_text">Bilimni test va uy vazifasi bilan mustahkamlang.</p></div></article>
         <article><span aria-hidden="true">🪙</span><div><h2 data-site-content="benefit_three_title">Yutuqlar uchun coin</h2><p data-site-content="benefit_three_text">Natijangiz va mehnatingiz uchun coin oling.</p></div></article>
+      </div>
+    </section>
+
+    <section class="coin-shop-section" id="coin-shop" aria-labelledby="coin-shop-title">
+      <div class="coin-shop-container">
+        <div class="section-heading coin-shop-heading">
+          <span class="section-eyebrow">COIN DO‘KONI</span>
+          <h1 id="coin-shop-title">Yutuqlaringizni sovg‘aga aylantiring</h1>
+          <p>Test va uy vazifalaridan yig‘ilgan coinlar bilan quyidagi sovg‘alarni olish mumkin.</p>
+        </div>
+        <div class="coin-shop-summary">
+          <span aria-hidden="true">●</span>
+          <span>Sizda <strong id="shop-coin-balance">0</strong> coin</span>
+          <button type="button" id="shop-login-button" hidden>Coin bilan xarid qilish</button>
+        </div>
+        <p class="coin-shop-status" id="coin-shop-status" role="status" aria-live="polite"></p>
+        <div class="coin-shop-grid">
+          <article class="coin-product-card" data-shop-item="pen">
+            <span class="coin-product-icon" aria-hidden="true">🖊️</span>
+            <h2>Ruchka</h2>
+            <p>MAX EDU ruchkasi</p>
+            <strong>10 coin</strong>
+            <button type="button" data-shop-buy="pen">Sotib olish</button>
+          </article>
+          <article class="coin-product-card" data-shop-item="notebook">
+            <span class="coin-product-icon" aria-hidden="true">📓</span>
+            <h2>Daftar</h2>
+            <p>Qalin muqovali daftar</p>
+            <strong>20 coin</strong>
+            <button type="button" data-shop-buy="notebook">Sotib olish</button>
+          </article>
+          <article class="coin-product-card" data-shop-item="paper_a4">
+            <span class="coin-product-icon" aria-hidden="true">📄</span>
+            <h2>A4 qog‘oz</h2>
+            <p>1 paket printer qog‘ozi</p>
+            <strong>2 coin</strong>
+            <button type="button" data-shop-buy="paper_a4">Sotib olish</button>
+          </article>
+          <article class="coin-product-card" data-shop-item="stickers">
+            <span class="coin-product-icon" aria-hidden="true">✨</span>
+            <h2>Nakleyka to‘plami</h2>
+            <p>MAX EDU stikerlari</p>
+            <strong>40 coin</strong>
+            <button type="button" data-shop-buy="stickers">Sotib olish</button>
+          </article>
+          <article class="coin-product-card coin-product-card-featured" data-shop-item="course_discount">
+            <span class="coin-product-icon" aria-hidden="true">🎓</span>
+            <h2>Fanlar uchun 10% chegirma</h2>
+            <p>Bitta kursga qo‘llanadigan kupon</p>
+            <strong>300 coin</strong>
+            <button type="button" data-shop-buy="course_discount">Sotib olish</button>
+          </article>
+        </div>
       </div>
     </section>
 

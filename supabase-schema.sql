@@ -711,6 +711,19 @@ create table if not exists public.student_coin_transactions (
   unique (user_id, task_id, reason)
 );
 
+create table if not exists public.coin_shop_redemptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  item_key text not null check (item_key in ('pen', 'notebook', 'paper_a4', 'stickers', 'course_discount')),
+  item_name text not null,
+  coin_cost integer not null check (coin_cost > 0),
+  status text not null default 'pending' check (status in ('pending', 'processing', 'completed', 'cancelled', 'used')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists coin_shop_redemptions_user_idx
+  on public.coin_shop_redemptions(user_id, created_at desc);
+
 -- Retire the generic assignments previously seeded by this schema; admins publish real tasks.
 update public.learning_tasks
 set is_published = false
@@ -1155,14 +1168,85 @@ begin
 end;
 $$;
 
+drop function if exists public.redeem_coin_shop_item(text);
+create or replace function public.redeem_coin_shop_item(p_item_key text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  current_user_id uuid := auth.uid();
+  item_name text;
+  item_cost integer;
+  earned_coins integer := 0;
+  spent_coins integer := 0;
+  redemption_id uuid;
+begin
+  if current_user_id is null then
+    raise exception 'Coin do‘konidan xarid qilish uchun hisobga kiring.';
+  end if;
+
+  if p_item_key = 'pen' then
+    item_name := 'Ruchka';
+    item_cost := 10;
+  elsif p_item_key = 'notebook' then
+    item_name := 'Daftar';
+    item_cost := 20;
+  elsif p_item_key = 'paper_a4' then
+    item_name := 'A4 qog‘oz';
+    item_cost := 2;
+  elsif p_item_key = 'stickers' then
+    item_name := 'Nakleyka to‘plami';
+    item_cost := 40;
+  elsif p_item_key = 'course_discount' then
+    item_name := 'Fanlar uchun 10% chegirma';
+    item_cost := 300;
+  else
+    raise exception 'Noto‘g‘ri do‘kon mahsuloti.';
+  end if;
+
+  select coalesce(sum(amount), 0)
+  into earned_coins
+  from public.student_coin_transactions
+  where user_id = current_user_id;
+
+  select coalesce(sum(coin_cost), 0)
+  into spent_coins
+  from public.coin_shop_redemptions
+  where user_id = current_user_id
+    and status <> 'cancelled';
+
+  if earned_coins - spent_coins < item_cost then
+    raise exception 'Coin yetarli emas. Sizda %s coin bor.', greatest(earned_coins - spent_coins, 0);
+  end if;
+
+  insert into public.coin_shop_redemptions (
+    user_id, item_key, item_name, coin_cost
+  ) values (
+    current_user_id, p_item_key, item_name, item_cost
+  )
+  returning id into redemption_id;
+
+  return jsonb_build_object(
+    'redemption_id', redemption_id,
+    'item_name', item_name,
+    'coin_cost', item_cost,
+    'balance', earned_coins - spent_coins - item_cost
+  );
+end;
+$$;
+
 revoke all on function public.create_learning_task(uuid, text, text, text, integer, jsonb, text, uuid, text) from public, anon;
 revoke all on function public.submit_learning_quiz(uuid, jsonb) from public, anon;
 revoke all on function public.submit_homework(uuid, text) from public, anon;
 revoke all on function public.review_homework(uuid, boolean, text) from public, anon;
+revoke all on function public.redeem_coin_shop_item(text) from public, anon;
 grant execute on function public.create_learning_task(uuid, text, text, text, integer, jsonb, text, uuid, text) to authenticated;
 grant execute on function public.submit_learning_quiz(uuid, jsonb) to authenticated;
 grant execute on function public.submit_homework(uuid, text) to authenticated;
 grant execute on function public.review_homework(uuid, boolean, text) to authenticated;
+grant execute on function public.redeem_coin_shop_item(text) to authenticated;
 
 alter table public.site_content enable row level security;
 alter table public.course_lessons enable row level security;
@@ -1173,6 +1257,7 @@ alter table public.learning_answer_keys enable row level security;
 alter table public.learning_quiz_attempts enable row level security;
 alter table public.homework_submissions enable row level security;
 alter table public.student_coin_transactions enable row level security;
+alter table public.coin_shop_redemptions enable row level security;
 
 drop policy if exists site_content_public_read on public.site_content;
 create policy site_content_public_read
@@ -1195,6 +1280,10 @@ create policy course_lessons_admin_manage
   with check ((select public.is_admin()));
 
 drop policy if exists learning_tasks_authenticated_read on public.learning_tasks;
+drop policy if exists learning_tasks_public_read on public.learning_tasks;
+create policy learning_tasks_public_read
+  on public.learning_tasks for select to anon
+  using (is_published and group_id is null);
 create policy learning_tasks_authenticated_read
   on public.learning_tasks for select to authenticated
   using (
@@ -1214,6 +1303,18 @@ create policy learning_homework_answer_keys_admin_manage
   with check ((select public.is_admin()));
 
 drop policy if exists learning_questions_published_read on public.learning_questions;
+drop policy if exists learning_questions_public_read on public.learning_questions;
+create policy learning_questions_public_read
+  on public.learning_questions for select to anon
+  using (
+    exists (
+      select 1
+      from public.learning_tasks as task
+      where task.id = learning_questions.task_id
+        and task.is_published
+        and task.group_id is null
+    )
+  );
 create policy learning_questions_published_read
   on public.learning_questions for select to authenticated
   using (
@@ -1252,6 +1353,16 @@ create policy student_coin_transactions_read_self_or_reviewer
   on public.student_coin_transactions for select to authenticated
   using (user_id = auth.uid() or (select public.is_learning_reviewer()));
 
+drop policy if exists coin_shop_redemptions_read_self on public.coin_shop_redemptions;
+create policy coin_shop_redemptions_read_self
+  on public.coin_shop_redemptions for select to authenticated
+  using (user_id = auth.uid() or (select public.is_admin()));
+drop policy if exists coin_shop_redemptions_admin_manage on public.coin_shop_redemptions;
+create policy coin_shop_redemptions_admin_manage
+  on public.coin_shop_redemptions for all to authenticated
+  using ((select public.is_admin()))
+  with check ((select public.is_admin()));
+
 drop policy if exists max_edu_lessons_public_read on storage.objects;
 create policy max_edu_lessons_public_read
   on storage.objects for select to anon, authenticated
@@ -1270,12 +1381,14 @@ create policy max_edu_lessons_admin_delete
   on storage.objects for delete to authenticated
   using (bucket_id = 'max-edu-lessons' and (select public.is_admin()));
 
-grant select on public.site_content, public.course_lessons to anon, authenticated;
+grant select on public.site_content, public.course_lessons,
+  public.learning_tasks, public.learning_questions to anon, authenticated;
 grant insert, update, delete on public.site_content to authenticated;
 grant insert, update, delete on public.course_lessons to authenticated;
+grant insert, update, delete on public.coin_shop_redemptions to authenticated;
 grant select on public.learning_tasks, public.learning_questions,
   public.learning_quiz_attempts, public.homework_submissions,
-  public.student_coin_transactions to authenticated;
+  public.student_coin_transactions, public.coin_shop_redemptions to authenticated;
 grant insert, update, delete on public.learning_tasks,
   public.learning_questions, public.learning_answer_keys,
   public.learning_homework_answer_keys to authenticated;

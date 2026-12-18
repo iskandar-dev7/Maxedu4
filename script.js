@@ -706,6 +706,7 @@ const validIconClasses = new Set([
 let activeCourseCard = null;
 let activeCourseUuid = "";
 let activeCoursePriceUzs = 350000;
+let courseDiscountAvailable = false;
 let monthlyHomeworkRefreshTimeout = null;
 let nextTeacherSortOrder = 0;
 let isAdmin = false;
@@ -783,35 +784,123 @@ async function loadStudentCoinBalance() {
   if (!window.maxEduSupabase || !signedInUserId) {
     headerCoinPill.hidden = true;
     learningCoinBalanceBox.hidden = true;
+    updateCoinShopBalance(0);
     return 0;
   }
 
   let result;
   try {
-    result = await window.maxEduSupabase
-      .from("student_coin_transactions")
-      .select("amount")
-      .eq("user_id", signedInUserId);
+    const [earnedResult, spentResult] = await Promise.all([
+      window.maxEduSupabase
+        .from("student_coin_transactions")
+        .select("amount")
+        .eq("user_id", signedInUserId),
+      window.maxEduSupabase
+        .from("coin_shop_redemptions")
+        .select("coin_cost, item_key, status")
+        .eq("user_id", signedInUserId)
+        .neq("status", "cancelled")
+    ]);
+    result = earnedResult;
+    if (earnedResult.error || spentResult.error) {
+      throw earnedResult.error || spentResult.error;
+    }
+    const earned = earnedResult.data.reduce((total, transaction) => total + Number(transaction.amount), 0);
+    const spent = spentResult.data.reduce((total, redemption) => total + Number(redemption.coin_cost), 0);
+    const balance = Math.max(0, earned - spent);
+    courseDiscountAvailable = spentResult.data.some((redemption) =>
+      redemption.item_key === "course_discount" && redemption.status === "pending"
+    );
+    headerCoinBalance.textContent = String(balance);
+    learningCoinTotal.textContent = String(balance);
+    headerCoinPill.hidden = false;
+    learningCoinBalanceBox.hidden = false;
+    updateCoinShopBalance(balance);
+    return balance;
   } catch (error) {
     console.error("Coin balansini yuklab bo‘lmadi:", error);
     headerCoinPill.hidden = true;
     learningCoinBalanceBox.hidden = true;
+    updateCoinShopBalance(0);
     return 0;
   }
-  if (result.error) {
-    console.error("Coin balansini yuklab bo‘lmadi:", result.error);
-    headerCoinPill.hidden = true;
-    learningCoinBalanceBox.hidden = true;
-    return 0;
+}
+
+const coinShopItems = {
+  pen: { name: "Ruchka", cost: 10 },
+  notebook: { name: "Daftar", cost: 20 },
+  paper_a4: { name: "A4 qog‘oz", cost: 2 },
+  stickers: { name: "Nakleyka to‘plami", cost: 40 },
+  course_discount: { name: "Fanlar uchun 10% chegirma", cost: 300 }
+};
+
+function updateCoinShopBalance(balance) {
+  const balanceElement = document.querySelector("#shop-coin-balance");
+  const loginButton = document.querySelector("#shop-login-button");
+  if (balanceElement) {
+    balanceElement.textContent = String(balance);
+  }
+  if (loginButton) {
+    loginButton.hidden = Boolean(signedInUserId);
   }
 
-  const balance = result.data.reduce((total, transaction) => total + transaction.amount, 0);
-  headerCoinBalance.textContent = String(balance);
-  learningCoinTotal.textContent = String(balance);
-  headerCoinPill.hidden = false;
-  learningCoinBalanceBox.hidden = false;
-  return balance;
+  document.querySelectorAll("[data-shop-buy]").forEach((button) => {
+    const item = coinShopItems[button.dataset.shopBuy];
+    button.disabled = !item || (Boolean(signedInUserId) && balance < item.cost);
+  });
 }
+
+function showCoinShopStatus(message, isError = false) {
+  const status = document.querySelector("#coin-shop-status");
+  if (!status) return;
+  status.textContent = message;
+  status.classList.toggle("is-error", isError);
+}
+
+document.querySelector("#shop-login-button")?.addEventListener("click", () => {
+  showAuthGate();
+});
+
+document.querySelectorAll("[data-shop-buy]").forEach((button) => {
+  button.addEventListener("click", async () => {
+    if (!signedInUserId) {
+      showCoinShopStatus("Coin bilan xarid qilish uchun avval hisobga kiring.", true);
+      showAuthGate();
+      return;
+    }
+
+    const item = coinShopItems[button.dataset.shopBuy];
+    if (!item) return;
+    button.disabled = true;
+    showCoinShopStatus(`${item.name} olinmoqda...`);
+
+    let response;
+    try {
+      response = await window.maxEduSupabase.rpc("redeem_coin_shop_item", {
+        p_item_key: button.dataset.shopBuy
+      });
+    } catch (error) {
+      console.error("Coin do‘koni xaridini bajarib bo‘lmadi:", error);
+      showCoinShopStatus("Xaridni bajarishda tarmoq xatosi yuz berdi.", true);
+      button.disabled = false;
+      return;
+    }
+
+    if (response.error) {
+      showCoinShopStatus(response.error.message, true);
+      button.disabled = false;
+      return;
+    }
+
+    showCoinShopStatus(
+      `${item.name} muvaffaqiyatli olindi! Qolgan balans: ${response.data.balance} coin.`,
+      false
+    );
+    await loadStudentCoinBalance();
+  });
+});
+
+updateCoinShopBalance(0);
 
 function makeSignInPrompt() {
   const prompt = document.createElement("div");
@@ -883,6 +972,12 @@ function renderHomeworkForm(task, card, previousSubmission) {
   form.append(label, submit, result);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (!signedInUserId) {
+      setTaskResult(result, "Uy vazifasini topshirish uchun hisobga kiring.", true);
+      result.hidden = false;
+      showAuthGate();
+      return;
+    }
     const text = answer.value.trim();
     if (text.length < 1 || text.length > 5000) {
       answer.focus();
@@ -976,6 +1071,12 @@ function renderQuizForm(task, questions, card, hasEarnedCoins) {
   form.append(submit, result);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (!signedInUserId) {
+      setTaskResult(result, "Testni topshirish uchun hisobga kiring.", true);
+      result.hidden = false;
+      showAuthGate();
+      return;
+    }
     if (!form.reportValidity()) {
       return;
     }
@@ -1029,6 +1130,11 @@ function renderQuizForm(task, questions, card, hasEarnedCoins) {
 }
 
 async function startQuiz(task, card, hasEarnedCoins) {
+  if (!signedInUserId) {
+    showLearningStatus("Variantli testni topshirish uchun avval hisobga kiring.", true);
+    showAuthGate();
+    return;
+  }
   const button = card.querySelector(".learning-task-action");
   button.disabled = true;
   let result;
@@ -1437,10 +1543,9 @@ async function loadCourseLearningTasks(courseUuid) {
     showLearningStatus("Bu fan Supabase bilan bog‘lanmagan. Administrator kurs jadvalini tekshirsin.", true);
     return;
   }
-  if (!window.maxEduSupabase || !signedInUserId) {
+  if (!window.maxEduSupabase) {
     monthlyHomeworkLabel.textContent = "Foizni ko‘rish uchun hisobga kiring";
-    showLearningStatus("Vazifalarni yechish va coin yig‘ish uchun avval hisobga kiring.");
-    learningTaskList.append(makeSignInPrompt());
+    showLearningStatus("Vazifalarni yuklash uchun Supabase ulanmagan.");
     return;
   }
 
@@ -1474,7 +1579,7 @@ async function loadCourseLearningTasks(courseUuid) {
     taskRows.map((task) => task.group_id).filter(Boolean)
   )];
   const groupAccess = new Map();
-  if (assignedGroupIds.length > 0) {
+  if (signedInUserId && assignedGroupIds.length > 0) {
     let accessResults;
     try {
       accessResults = await Promise.all(assignedGroupIds.map(async (groupId) => ({
@@ -1516,7 +1621,7 @@ async function loadCourseLearningTasks(courseUuid) {
   const taskIds = tasks.map((task) => task.id);
   let submissions = [];
   let earnedRewards = [];
-  if (taskIds.length > 0) {
+  if (signedInUserId && taskIds.length > 0) {
     let submissionResult;
     let rewardResult;
     try {
@@ -1987,7 +2092,10 @@ function openCourseDetails(card) {
   activeCourseCard = card;
   activeCourseUuid = card.dataset.courseUuid || "";
   activeCoursePriceUzs = Number(card.dataset.coursePriceUzs) || 350000;
-  coursePriceLabel.textContent = formatPrice(activeCoursePriceUzs);
+  const displayedPrice = courseDiscountAvailable
+    ? Math.round(activeCoursePriceUzs * 0.9)
+    : activeCoursePriceUzs;
+  coursePriceLabel.textContent = `${formatPrice(displayedPrice)}${courseDiscountAvailable ? " (10% chegirma)" : ""}`;
   coursePaymentForm.reset();
   showCoursePaymentStatus("", false);
   detailTitle.textContent = card.querySelector("h2").textContent.trim();
@@ -2080,7 +2188,8 @@ coursePaymentForm.addEventListener("submit", async (event) => {
       body: {
         courseId: activeCourseUuid,
         studentName,
-        phone
+        phone,
+        useDiscount: courseDiscountAvailable
       }
     });
   } catch (error) {
