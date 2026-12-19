@@ -132,7 +132,8 @@ Deno.serve(async (request) => {
         course_id: course.id,
         student_name: studentName,
         phone,
-        amount_uzs: amountUzs
+        amount_uzs: amountUzs,
+        discount_redemption_id: discountRedemptionId || null
       })
       .select("order_token")
       .single();
@@ -140,17 +141,6 @@ Deno.serve(async (request) => {
     if (orderError || !order) {
       console.error("Could not create the course payment order:", orderError);
       return jsonResponse({ error: "Could not create the payment order." }, 500);
-    }
-
-    if (discountRedemptionId) {
-      const { error: couponUpdateError } = await supabase
-        .from("coin_shop_redemptions")
-        .update({ status: "used" })
-        .eq("id", discountRedemptionId)
-        .eq("status", "pending");
-      if (couponUpdateError) {
-        console.error("Could not mark the course discount as used:", couponUpdateError);
-      }
     }
 
     const returnUrl = new URL(siteUrl);

@@ -143,7 +143,7 @@ Deno.serve(async (request) => {
     });
     const { data: order, error: orderError } = await supabase
       .from("course_payment_orders")
-      .select("order_token, merchant_prepare_id, amount_uzs, status, click_trans_id")
+      .select("order_token, merchant_prepare_id, amount_uzs, status, click_trans_id, discount_redemption_id")
       .eq("order_token", fields.merchantTransId)
       .maybeSingle();
 
@@ -241,7 +241,7 @@ Deno.serve(async (request) => {
       .eq("order_token", fields.merchantTransId)
       .eq("status", "pending")
       .eq("click_trans_id", fields.clickTransId)
-      .select("order_token")
+      .select("order_token, discount_redemption_id")
       .maybeSingle();
 
     if (paymentError) {
@@ -258,6 +258,17 @@ Deno.serve(async (request) => {
         return clickResponse(fields, -7, "Failed to update user.", order.merchant_prepare_id);
       }
       return clickResponse(fields, -4, "Already paid.", order.merchant_prepare_id);
+    }
+
+    if (paid.discount_redemption_id) {
+      const { error: couponUpdateError } = await supabase
+        .from("coin_shop_redemptions")
+        .update({ status: "used" })
+        .eq("id", paid.discount_redemption_id)
+        .eq("status", "pending");
+      if (couponUpdateError) {
+        console.error("Could not mark the course discount as used:", couponUpdateError);
+      }
     }
 
     return clickResponse(fields, 0, "Success", order.merchant_prepare_id);

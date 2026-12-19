@@ -67,7 +67,7 @@ begin
   loop
     execute format('drop policy %I on public.profiles', existing_policy.policyname);
   end loop;
-end;
+end if;
 $$;
 
 do $$
@@ -723,6 +723,12 @@ create table if not exists public.coin_shop_redemptions (
 
 create index if not exists coin_shop_redemptions_user_idx
   on public.coin_shop_redemptions(user_id, created_at desc);
+create unique index if not exists coin_shop_one_pending_discount_idx
+  on public.coin_shop_redemptions(user_id)
+  where item_key = 'course_discount' and status = 'pending';
+alter table public.course_payment_orders
+  add column if not exists discount_redemption_id uuid
+  references public.coin_shop_redemptions(id) on delete set null;
 
 -- Retire the generic assignments previously seeded by this schema; admins publish real tasks.
 update public.learning_tasks
@@ -1186,6 +1192,7 @@ begin
   if current_user_id is null then
     raise exception 'Coin do‘konidan xarid qilish uchun hisobga kiring.';
   end if;
+  perform pg_advisory_xact_lock(hashtext(current_user_id::text));
 
   if p_item_key = 'pen' then
     item_name := 'Ruchka';
@@ -1219,6 +1226,15 @@ begin
 
   if earned_coins - spent_coins < item_cost then
     raise exception 'Coin yetarli emas. Sizda %s coin bor.', greatest(earned_coins - spent_coins, 0);
+  end if;
+  if p_item_key = 'course_discount' and exists (
+    select 1
+    from public.coin_shop_redemptions
+    where user_id = current_user_id
+      and item_key = 'course_discount'
+      and status = 'pending'
+  ) then
+    raise exception 'Sizda foydalanilmagan 10% chegirma kuponi mavjud.';
   end if;
 
   insert into public.coin_shop_redemptions (

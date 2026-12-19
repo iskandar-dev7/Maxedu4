@@ -784,6 +784,7 @@ async function loadStudentCoinBalance() {
   if (!window.maxEduSupabase || !signedInUserId) {
     headerCoinPill.hidden = true;
     learningCoinBalanceBox.hidden = true;
+    courseDiscountAvailable = false;
     updateCoinShopBalance(0);
     return 0;
   }
@@ -802,13 +803,18 @@ async function loadStudentCoinBalance() {
         .neq("status", "cancelled")
     ]);
     result = earnedResult;
-    if (earnedResult.error || spentResult.error) {
-      throw earnedResult.error || spentResult.error;
-    }
+    if (earnedResult.error) throw earnedResult.error;
     const earned = earnedResult.data.reduce((total, transaction) => total + Number(transaction.amount), 0);
-    const spent = spentResult.data.reduce((total, redemption) => total + Number(redemption.coin_cost), 0);
+    const shopTableMissing = spentResult.error && (
+      spentResult.error.code === "PGRST205"
+      || spentResult.error.code === "42P01"
+      || /coin_shop_redemptions|relation .* does not exist/i.test(spentResult.error.message || "")
+    );
+    const spentRedemptions = shopTableMissing ? [] : (spentResult.data || []);
+    if (spentResult.error && !shopTableMissing) throw spentResult.error;
+    const spent = spentRedemptions.reduce((total, redemption) => total + Number(redemption.coin_cost), 0);
     const balance = Math.max(0, earned - spent);
-    courseDiscountAvailable = spentResult.data.some((redemption) =>
+    courseDiscountAvailable = spentRedemptions.some((redemption) =>
       redemption.item_key === "course_discount" && redemption.status === "pending"
     );
     headerCoinBalance.textContent = String(balance);
@@ -887,7 +893,16 @@ document.querySelectorAll("[data-shop-buy]").forEach((button) => {
     }
 
     if (response.error) {
-      showCoinShopStatus(response.error.message, true);
+      const redeemError = response.error.message || "";
+      if (/function .* does not exist|PGRST202|coin_shop_redemptions/i.test(redeemError)) {
+        showCoinShopStatus("Coin do‘koni hozir yangilanmoqda. Bir ozdan keyin yana urinib ko‘ring.", true);
+      } else if (/coin yetarli emas/i.test(redeemError)) {
+        showCoinShopStatus("Coin yetarli emas. Vazifalarni bajaring va yana urinib ko‘ring.", true);
+      } else if (/foydalanilmagan 10% chegirma/i.test(redeemError)) {
+        showCoinShopStatus("Sizda foydalanilmagan 10% chegirma kuponi bor.", true);
+      } else {
+        showCoinShopStatus("Xaridni hozir bajarib bo‘lmadi. Iltimos, birozdan keyin qayta urinib ko‘ring.", true);
+      }
       button.disabled = false;
       return;
     }
