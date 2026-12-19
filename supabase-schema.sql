@@ -726,9 +726,6 @@ create index if not exists coin_shop_redemptions_user_idx
 create unique index if not exists coin_shop_one_pending_discount_idx
   on public.coin_shop_redemptions(user_id)
   where item_key = 'course_discount' and status = 'pending';
-alter table public.course_payment_orders
-  add column if not exists discount_redemption_id uuid
-  references public.coin_shop_redemptions(id) on delete set null;
 
 -- Retire the generic assignments previously seeded by this schema; admins publish real tasks.
 update public.learning_tasks

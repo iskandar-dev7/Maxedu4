@@ -48,7 +48,7 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: "Payment return URL is not configured." }, 503);
   }
 
-  let payload: { courseId?: unknown; studentName?: unknown; phone?: unknown; useDiscount?: unknown };
+  let payload: { courseId?: unknown; studentName?: unknown; phone?: unknown };
   try {
     payload = await request.json();
   } catch (error) {
@@ -61,7 +61,6 @@ Deno.serve(async (request) => {
   const courseId = typeof payload.courseId === "string" ? payload.courseId : "";
   const studentName = typeof payload.studentName === "string" ? payload.studentName.trim() : "";
   const phone = typeof payload.phone === "string" ? payload.phone.replace(/[\s()-]/g, "") : "";
-  const useDiscount = payload.useDiscount === true;
 
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(courseId)) {
     return jsonResponse({ error: "Choose a valid course." }, 400);
@@ -95,36 +94,7 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: "The course price is not configured correctly." }, 409);
     }
 
-    let amountUzs = configuredAmountUzs;
-    let discountRedemptionId = "";
-    if (useDiscount) {
-      const authorization = request.headers.get("Authorization") || "";
-      const accessToken = authorization.replace(/^Bearer\s+/i, "").trim();
-      if (!accessToken) {
-        return jsonResponse({ error: "Sign in to use the course discount." }, 401);
-      }
-      const { data: authData, error: authError } = await supabase.auth.getUser(accessToken);
-      if (authError || !authData.user) {
-        return jsonResponse({ error: "Sign in to use the course discount." }, 401);
-      }
-      const { data: coupon, error: couponError } = await supabase
-        .from("coin_shop_redemptions")
-        .select("id")
-        .eq("user_id", authData.user.id)
-        .eq("item_key", "course_discount")
-        .eq("status", "pending")
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (couponError) {
-        return jsonResponse({ error: "Could not verify the course discount." }, 500);
-      }
-      if (!coupon) {
-        return jsonResponse({ error: "Your course discount coupon is not available." }, 409);
-      }
-      discountRedemptionId = coupon.id;
-      amountUzs = Math.round(configuredAmountUzs * 0.9);
-    }
+    const amountUzs = configuredAmountUzs;
 
     const { data: order, error: orderError } = await supabase
       .from("course_payment_orders")
@@ -132,8 +102,7 @@ Deno.serve(async (request) => {
         course_id: course.id,
         student_name: studentName,
         phone,
-        amount_uzs: amountUzs,
-        discount_redemption_id: discountRedemptionId || null
+        amount_uzs: amountUzs
       })
       .select("order_token")
       .single();

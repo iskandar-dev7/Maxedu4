@@ -706,7 +706,6 @@ const validIconClasses = new Set([
 let activeCourseCard = null;
 let activeCourseUuid = "";
 let activeCoursePriceUzs = 350000;
-let courseDiscountAvailable = false;
 let monthlyHomeworkRefreshTimeout = null;
 let nextTeacherSortOrder = 0;
 let isAdmin = false;
@@ -784,7 +783,6 @@ async function loadStudentCoinBalance() {
   if (!window.maxEduSupabase || !signedInUserId) {
     headerCoinPill.hidden = true;
     learningCoinBalanceBox.hidden = true;
-    courseDiscountAvailable = false;
     updateCoinShopBalance(0);
     return 0;
   }
@@ -814,9 +812,6 @@ async function loadStudentCoinBalance() {
     if (spentResult.error && !shopTableMissing) throw spentResult.error;
     const spent = spentRedemptions.reduce((total, redemption) => total + Number(redemption.coin_cost), 0);
     const balance = Math.max(0, earned - spent);
-    courseDiscountAvailable = spentRedemptions.some((redemption) =>
-      redemption.item_key === "course_discount" && redemption.status === "pending"
-    );
     headerCoinBalance.textContent = String(balance);
     learningCoinTotal.textContent = String(balance);
     headerCoinPill.hidden = false;
@@ -2107,10 +2102,7 @@ function openCourseDetails(card) {
   activeCourseCard = card;
   activeCourseUuid = card.dataset.courseUuid || "";
   activeCoursePriceUzs = Number(card.dataset.coursePriceUzs) || 350000;
-  const displayedPrice = courseDiscountAvailable
-    ? Math.round(activeCoursePriceUzs * 0.9)
-    : activeCoursePriceUzs;
-  coursePriceLabel.textContent = `${formatPrice(displayedPrice)}${courseDiscountAvailable ? " (10% chegirma)" : ""}`;
+  coursePriceLabel.textContent = formatPrice(activeCoursePriceUzs);
   coursePaymentForm.reset();
   showCoursePaymentStatus("", false);
   detailTitle.textContent = card.querySelector("h2").textContent.trim();
@@ -2203,8 +2195,7 @@ coursePaymentForm.addEventListener("submit", async (event) => {
       body: {
         courseId: activeCourseUuid,
         studentName,
-        phone,
-        useDiscount: courseDiscountAvailable
+        phone
       }
     });
   } catch (error) {
