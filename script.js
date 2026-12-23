@@ -2362,7 +2362,7 @@ function addMaxAiMessage(message, fromUser = false) {
   maxAiMessages.scrollTop = maxAiMessages.scrollHeight;
 }
 
-function getMaxAiAnswer(question) {
+function getLocalMaxAiAnswer(question) {
   const text = question.toLocaleLowerCase();
   if (text.includes("narx") || text.includes("tolov") || text.includes("to'lov") || text.includes("стоим")) {
     return "Barcha kurslar uchun hozirgi narx — 350 000 so‘m. To‘lov xavfsiz CLICK tizimi orqali olinadi.";
@@ -2391,6 +2391,25 @@ function getMaxAiAnswer(question) {
   return "Men kurslar, uy vazifalari, coinlar, hisob va to‘lovlar bo‘yicha yordam bera olaman. Aniq savolni yozing.";
 }
 
+async function getMaxAiAnswer(question) {
+  if (!window.maxEduSupabase?.functions) {
+    return getLocalMaxAiAnswer(question);
+  }
+
+  try {
+    const { data, error } = await window.maxEduSupabase.functions.invoke("max-ai", {
+      body: { message: question }
+    });
+    if (!error && data?.answer) {
+      return data.answer;
+    }
+  } catch (error) {
+    console.error("MAX AI javobini olishda xato:", error);
+  }
+
+  return getLocalMaxAiAnswer(question);
+}
+
 function runMaxAiSiteMonitor() {
   document.querySelectorAll(".course-card").forEach((card) => {
     if (!card.dataset.coursePriceUzs) {
@@ -2410,7 +2429,7 @@ maxAiToggle.addEventListener("click", () => {
 
 maxAiClose.addEventListener("click", () => setMaxAiOpen(false));
 
-maxAiForm.addEventListener("submit", (event) => {
+maxAiForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const question = maxAiInput.value.trim();
   if (!question) {
@@ -2418,14 +2437,20 @@ maxAiForm.addEventListener("submit", (event) => {
   }
   addMaxAiMessage(question, true);
   maxAiInput.value = "";
-  window.setTimeout(() => addMaxAiMessage(getMaxAiAnswer(question)), 180);
+  addMaxAiMessage("Javob tayyorlanmoqda...");
+  const answer = await getMaxAiAnswer(question);
+  maxAiMessages.lastElementChild?.remove();
+  addMaxAiMessage(answer);
 });
 
 document.querySelectorAll("[data-ai-prompt]").forEach((button) => {
-  button.addEventListener("click", () => {
+  button.addEventListener("click", async () => {
     const question = button.dataset.aiPrompt;
     addMaxAiMessage(question, true);
-    window.setTimeout(() => addMaxAiMessage(getMaxAiAnswer(question)), 180);
+    addMaxAiMessage("Javob tayyorlanmoqda...");
+    const answer = await getMaxAiAnswer(question);
+    maxAiMessages.lastElementChild?.remove();
+    addMaxAiMessage(answer);
   });
 });
 
