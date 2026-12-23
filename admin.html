@@ -131,7 +131,7 @@
         <div class="view-heading">
           <div>
             <h2 id="groups-title">Guruhlar</h2>
-            <p>Guruh yarating, unga tegishli ustoz va o‘quvchilarni biriktiring.</p>
+            <p>Guruhni fanga biriktiring, unga ustoz va o‘quvchilarni qo‘shing yoki guruh bo‘yicha davomat oling.</p>
           </div>
         </div>
 
@@ -308,14 +308,22 @@
           <div class="table-toolbar">
             <div>
               <h3>Davomat ro‘yxati</h3>
-              <p>Holatni tanlab, saqlash tugmasini bosing.</p>
+              <p>Fan yoki guruhni tanlang, davomat holatini belgilab saqlang.</p>
             </div>
-            <label class="filter-label">
-              <span>Fan bo‘yicha</span>
-              <select id="attendance-course-filter">
-                <option value="all">Barcha fanlar</option>
-              </select>
-            </label>
+            <div class="attendance-filters">
+              <label class="filter-label">
+                <span>Fan bo‘yicha</span>
+                <select id="attendance-course-filter">
+                  <option value="all">Barcha fanlar</option>
+                </select>
+              </label>
+              <label class="filter-label">
+                <span>Guruh bo‘yicha</span>
+                <select id="attendance-group-filter">
+                  <option value="all">Barcha guruhlar</option>
+                </select>
+              </label>
+            </div>
           </div>
           <div class="table-scroll">
             <table>
@@ -329,7 +337,7 @@
               </thead>
               <tbody id="attendance-rows"></tbody>
             </table>
-            <p class="empty-state" id="attendance-empty" hidden>Bu fan bo‘yicha o‘quvchilar topilmadi.</p>
+            <p class="empty-state" id="attendance-empty" hidden>Bu fan yoki guruh bo‘yicha o‘quvchilar topilmadi.</p>
           </div>
         </div>
       </section>

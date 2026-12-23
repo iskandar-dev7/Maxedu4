@@ -1047,6 +1047,15 @@ a {
   min-width: 165px;
 }
 
+.attendance-filters {
+  display: flex;
+  gap: 10px;
+}
+
+.group-attendance-button {
+  justify-self: start;
+}
+
 .table-scroll {
   overflow-x: auto;
 }
@@ -1335,6 +1344,11 @@ tbody tr:last-child td {
 
   .filter-label {
     width: 100%;
+  }
+
+  .attendance-filters {
+    width: 100%;
+    flex-direction: column;
   }
 
   .admin-footer {

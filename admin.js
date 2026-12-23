@@ -29,6 +29,7 @@ const managedAccountsEmpty = document.querySelector("#managed-accounts-empty");
 const studentCourseFilter = document.querySelector("#student-course-filter");
 const attendanceDateInput = document.querySelector("#attendance-date");
 const attendanceCourseFilter = document.querySelector("#attendance-course-filter");
+const attendanceGroupFilter = document.querySelector("#attendance-group-filter");
 const paymentMonthInput = document.querySelector("#payment-month");
 const paymentCourseFilter = document.querySelector("#payment-course-filter");
 const studentRows = document.querySelector("#student-rows");
@@ -1180,11 +1181,21 @@ function renderGroups() {
     const assignedTeachers = groupTeachers.filter((assignment) => assignment.group_id === group.id);
     const studentAssignment = createGroupAssignment(group, "student");
     const teacherAssignment = createGroupAssignment(group, "teacher");
+    const attendanceButton = document.createElement("button");
     const studentList = document.createElement("ul");
     const teacherList = document.createElement("ul");
     card.className = "student-group-card group-admin-card";
     title.textContent = group.name;
     details.textContent = `${group.level} · ${getCourseName(group.course_id)} · ${assignedStudents.length} o‘quvchi · ${assignedTeachers.length} ustoz`;
+    attendanceButton.className = "save-row-button group-attendance-button";
+    attendanceButton.type = "button";
+    attendanceButton.textContent = "Davomat olish";
+    attendanceButton.setAttribute("aria-label", `${group.name} guruhi davomatini olish`);
+    attendanceButton.addEventListener("click", () => {
+      attendanceCourseFilter.value = group.course_id;
+      attendanceGroupFilter.value = group.id;
+      document.querySelector('.admin-tab[data-view="attendance"]').click();
+    });
     studentList.className = "group-members-list";
     teacherList.className = "group-members-list";
     studentList.setAttribute("aria-label", `${group.name} guruhidagi o‘quvchilar`);
@@ -1236,10 +1247,24 @@ function renderGroups() {
       empty.textContent = "Ustoz biriktirilmagan";
       teacherList.append(empty);
     }
-    card.append(title, details, studentAssignment, studentList, teacherAssignment, teacherList);
+    card.append(title, details, attendanceButton, studentAssignment, studentList, teacherAssignment, teacherList);
     groupList.append(card);
   });
   updateAccountRoleFields();
+}
+
+function refreshAttendanceGroupOptions() {
+  const selectedGroupId = attendanceGroupFilter.value;
+  attendanceGroupFilter.replaceChildren(
+    createOption("all", "Barcha guruhlar"),
+    ...studentGroups.map((group) => createOption(
+      group.id,
+      `${group.name} · ${group.level} (${getCourseName(group.course_id)})`
+    ))
+  );
+  attendanceGroupFilter.value = studentGroups.some((group) => group.id === selectedGroupId)
+    ? selectedGroupId
+    : "all";
 }
 
 function createGroupAssignment(group, role) {
@@ -1482,7 +1507,8 @@ function makeTableSelect(options, selectedValue, className) {
 
 function renderAttendance() {
   const date = attendanceDateInput.value;
-  const studentsForDate = studentsForFilter(attendanceCourseFilter.value);
+  const studentsForDate = studentsForFilter(attendanceCourseFilter.value)
+    .filter((student) => attendanceGroupFilter.value === "all" || student.group_id === attendanceGroupFilter.value);
   const records = new Map(attendanceRecords.map((record) => [record.student_id, record.status]));
   attendanceRows.replaceChildren();
   attendanceEmpty.hidden = studentsForDate.length > 0;
@@ -1751,6 +1777,7 @@ async function refreshGroups() {
   studentGroups = groupsResult.data;
   groupTeachers = teachersResult.data;
   refreshLearningTaskGroupOptions();
+  refreshAttendanceGroupOptions();
   renderGroups();
   return true;
 }
@@ -2462,7 +2489,20 @@ accountForm.addEventListener("submit", async (event) => {
 });
 
 studentCourseFilter.addEventListener("change", renderStudents);
-attendanceCourseFilter.addEventListener("change", renderAttendance);
+attendanceCourseFilter.addEventListener("change", () => {
+  const selectedGroup = studentGroups.find((group) => group.id === attendanceGroupFilter.value);
+  if (selectedGroup && selectedGroup.course_id !== attendanceCourseFilter.value) {
+    attendanceGroupFilter.value = "all";
+  }
+  renderAttendance();
+});
+attendanceGroupFilter.addEventListener("change", () => {
+  const selectedGroup = studentGroups.find((group) => group.id === attendanceGroupFilter.value);
+  if (selectedGroup) {
+    attendanceCourseFilter.value = selectedGroup.course_id;
+  }
+  renderAttendance();
+});
 paymentCourseFilter.addEventListener("change", renderPayments);
 attendanceDateInput.addEventListener("change", refreshAttendance);
 paymentMonthInput.addEventListener("change", refreshPayments);
