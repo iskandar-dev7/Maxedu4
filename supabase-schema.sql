@@ -5,6 +5,8 @@
 -- In Authentication settings, turn on "Allow new users to sign up" for public
 -- student registration from the sign-in page.
 
+create extension if not exists http with schema extensions;
+
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text,
@@ -67,7 +69,7 @@ begin
   loop
     execute format('drop policy %I on public.profiles', existing_policy.policyname);
   end loop;
-end if;
+end;
 $$;
 
 do $$
@@ -1222,7 +1224,7 @@ begin
     and status <> 'cancelled';
 
   if earned_coins - spent_coins < item_cost then
-    raise exception 'Coin yetarli emas. Sizda %s coin bor.', greatest(earned_coins - spent_coins, 0);
+    raise exception 'Coin yetarli emas. Sizda % coin bor.', greatest(earned_coins - spent_coins, 0);
   end if;
   if p_item_key = 'course_discount' and exists (
     select 1
@@ -1231,7 +1233,7 @@ begin
       and item_key = 'course_discount'
       and status = 'pending'
   ) then
-    raise exception 'Sizda foydalanilmagan 10% chegirma kuponi mavjud.';
+    raise exception 'Sizda foydalanilmagan 10%% chegirma kuponi mavjud.';
   end if;
 
   insert into public.coin_shop_redemptions (
@@ -1408,3 +1410,103 @@ grant insert, update, delete on public.learning_tasks,
 revoke all on public.learning_answer_keys, public.learning_homework_answer_keys from anon, authenticated;
 grant select, insert, update, delete on
   public.learning_answer_keys, public.learning_homework_answer_keys to authenticated;
+
+-- Store the real Groq API key in Supabase Vault (never in this file or browser code):
+-- select vault.create_secret('YOUR_GROQ_API_KEY', 'groq_api_key', 'MAX EDU AI');
+create or replace function public.max_ai_answer(p_message text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  groq_api_key text;
+  groq_response extensions.http_response;
+  groq_result jsonb;
+  answer text;
+begin
+  if auth.uid() is null then
+    return jsonb_build_object('error', 'MAX AI ishlatish uchun tizimga kiring.');
+  end if;
+
+  if p_message is null or length(btrim(p_message)) = 0 or length(p_message) > 1000 then
+    return jsonb_build_object('error', 'Savol 1 dan 1000 belgigacha bo‘lishi kerak.');
+  end if;
+
+  select secret.decrypted_secret
+  into groq_api_key
+  from vault.decrypted_secrets as secret
+  where secret.name = 'groq_api_key'
+  order by secret.updated_at desc
+  limit 1;
+
+  if groq_api_key is null or length(groq_api_key) = 0 then
+    return jsonb_build_object('error', 'MAX AI sozlanmagan. Administrator Groq kalitini Vault’ga kiritsin.');
+  end if;
+
+  begin
+    perform extensions.http_reset_curlopt();
+    perform extensions.http_set_curlopt('CURLOPT_TIMEOUT_MS', '7000');
+    groq_response := extensions.http(
+      row(
+        'POST',
+        'https://api.groq.com/openai/v1/chat/completions',
+        array[
+          extensions.http_header('Authorization', 'Bearer ' || groq_api_key),
+          extensions.http_header('Content-Type', 'application/json')
+        ],
+        'application/json',
+        jsonb_build_object(
+          'model', 'llama-3.3-70b-versatile',
+          'temperature', 0.4,
+          'max_tokens', 350,
+          'messages', jsonb_build_array(
+            jsonb_build_object(
+              'role', 'system',
+              'content',
+              'Sen MAX EDU o‘quv markazi saytining yordamchi assistanti MAX AIsan. ' ||
+              'Faqat foydalanuvchining savoli, kurslar, testlar, uy vazifalari, coinlar, do‘kon va to‘lovlar ' ||
+              'haqida aniq, qisqa va foydali o‘zbekcha javob ber. Kurs narxi 350 000 so‘m. ' ||
+              'Yordam bera olmaydigan taxmin qilma.'
+            ),
+            jsonb_build_object('role', 'user', 'content', btrim(p_message))
+          )
+        )::text
+      )::extensions.http_request
+    );
+    perform extensions.http_reset_curlopt();
+  exception when others then
+    perform extensions.http_reset_curlopt();
+    raise log 'MAX AI Groq request failed: %', sqlerrm;
+    return jsonb_build_object('error', 'MAX AIga ulanib bo‘lmadi. Keyinroq qayta urinib ko‘ring.');
+  end;
+
+  if groq_response.status = 401 then
+    return jsonb_build_object('error', 'Groq API kaliti noto‘g‘ri yoki bekor qilingan.');
+  end if;
+  if groq_response.status = 429 then
+    return jsonb_build_object('error', 'Groq so‘rov limiti tugadi. Biroz kutib qayta urinib ko‘ring.');
+  end if;
+  if groq_response.status < 200 or groq_response.status >= 300 then
+    raise log 'MAX AI Groq returned HTTP status %', groq_response.status;
+    return jsonb_build_object('error', 'MAX AI vaqtincha javob bera olmayapti.');
+  end if;
+
+  begin
+    groq_result := groq_response.content::jsonb;
+  exception when others then
+    raise log 'MAX AI Groq returned invalid JSON';
+    return jsonb_build_object('error', 'MAX AI noto‘g‘ri javob qaytardi.');
+  end;
+
+  answer := btrim(groq_result #>> '{choices,0,message,content}');
+  if answer is null or answer = '' then
+    return jsonb_build_object('error', 'MAX AI bo‘sh javob qaytardi.');
+  end if;
+
+  return jsonb_build_object('answer', answer);
+end;
+$$;
+
+revoke all on function public.max_ai_answer(text) from public, anon, authenticated;
+grant execute on function public.max_ai_answer(text) to authenticated;

@@ -2362,52 +2362,40 @@ function addMaxAiMessage(message, fromUser = false) {
   maxAiMessages.scrollTop = maxAiMessages.scrollHeight;
 }
 
-function getLocalMaxAiAnswer(question) {
-  const text = question.toLocaleLowerCase();
-  if (text.includes("narx") || text.includes("tolov") || text.includes("to'lov") || text.includes("стоим")) {
-    return "Barcha kurslar uchun hozirgi narx — 350 000 so‘m. To‘lov xavfsiz CLICK tizimi orqali olinadi.";
+async function getMaxAiAnswer(question) {
+  if (!window.maxEduSupabase) {
+    throw new Error("Supabase ulanishi mavjud emas.");
   }
-  if (text.includes("uy vazifa") || text.includes("vazifa") || text.includes("домаш")) {
-    return "Har bir fan ichida kamida bitta uy vazifasi mavjud: kursni oching, “Darslar va uy vazifalari” bo‘limiga o‘ting va topshirishingiz mumkin.";
+
+  const { data, error } = await window.maxEduSupabase.rpc("max_ai_answer", {
+    p_message: question
+  });
+  if (error) {
+    console.error("MAX AI javobini olishda xato:", error);
+    throw new Error("MAX AI so‘rovini bajarib bo‘lmadi. Tizimga kirganingizni tekshirib, qayta urinib ko‘ring.");
   }
-  if (text.includes("holat") || text.includes("xato") || text.includes("ishlay") || text.includes("tekshir")) {
-    return "Nazoratchi kurs narxlari, to‘lov maydoni, kirish tugmalari va asosiy sahifa elementlarini tekshiradi. Xato topilsa, mumkin bo‘lgan elementlarni avtomatik tiklaydi.";
+
+  if (data?.error) {
+    throw new Error(data.error);
   }
-  if (text.includes("matemat")) {
-    return "Matematika bo‘limida masala yechish, mantiq va amaliy mashqlar bor. Uy vazifani kurs detal sahifasida topshiring.";
+  if (!data?.answer) {
+    throw new Error("MAX AI javobi olinmadi. Keyinroq qayta urinib ko‘ring.");
   }
-  if (text.includes("ingliz") || text.includes("english")) {
-    return "Ingliz tili bo‘limida 10 jumlalik amaliy uy vazifa mavjud.";
-  }
-  if (text.includes("biolog")) {
-    return "Biologiya bo‘limida tirik organizm haqida 150–300 so‘zli kuzatuv vazifasi bor.";
-  }
-  if (text.includes("rus") || text.includes("рус")) {
-    return "Рус тили fanida mini-сочинение uy vazifasi mavjud.";
-  }
-  if (text.includes("pochemuchka") || text.includes("почемучка") || text.includes("maktab")) {
-    return "Pochemuchka fani uchun ru yoki uz tilida tabiat kuzatuvi uy vazifasi berilgan.";
-  }
-  return "Men kurslar, uy vazifalari, coinlar, hisob va to‘lovlar bo‘yicha yordam bera olaman. Aniq savolni yozing.";
+  return data.answer;
 }
 
-async function getMaxAiAnswer(question) {
-  if (!window.maxEduSupabase?.functions) {
-    return getLocalMaxAiAnswer(question);
-  }
-
+async function askMaxAi(question) {
+  addMaxAiMessage(question, true);
+  addMaxAiMessage("Javob tayyorlanmoqda...");
   try {
-    const { data, error } = await window.maxEduSupabase.functions.invoke("max-ai", {
-      body: { message: question }
-    });
-    if (!error && data?.answer) {
-      return data.answer;
-    }
+    const answer = await getMaxAiAnswer(question);
+    maxAiMessages.lastElementChild?.remove();
+    addMaxAiMessage(answer);
   } catch (error) {
-    console.error("MAX AI javobini olishda xato:", error);
+    console.error("MAX AI so‘rovi bajarilmadi:", error);
+    maxAiMessages.lastElementChild?.remove();
+    addMaxAiMessage(error instanceof Error ? error.message : "MAX AIga ulanib bo‘lmadi.");
   }
-
-  return getLocalMaxAiAnswer(question);
 }
 
 function runMaxAiSiteMonitor() {
@@ -2435,22 +2423,14 @@ maxAiForm.addEventListener("submit", async (event) => {
   if (!question) {
     return;
   }
-  addMaxAiMessage(question, true);
   maxAiInput.value = "";
-  addMaxAiMessage("Javob tayyorlanmoqda...");
-  const answer = await getMaxAiAnswer(question);
-  maxAiMessages.lastElementChild?.remove();
-  addMaxAiMessage(answer);
+  await askMaxAi(question);
 });
 
 document.querySelectorAll("[data-ai-prompt]").forEach((button) => {
-  button.addEventListener("click", async () => {
+  button.addEventListener("click", () => {
     const question = button.dataset.aiPrompt;
-    addMaxAiMessage(question, true);
-    addMaxAiMessage("Javob tayyorlanmoqda...");
-    const answer = await getMaxAiAnswer(question);
-    maxAiMessages.lastElementChild?.remove();
-    addMaxAiMessage(answer);
+    askMaxAi(question);
   });
 });
 
